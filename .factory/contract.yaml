@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "contract/v0",
+  "ticket": "TES-37",
+  "size": "lite",
+  "goal": "A fresh subc configuration defaults to DeepSeek V4.1 Flash 1017 (subconscious/deepseek-v4.1-flash-1017, non-Marathon); Marathon models stay selectable for opt-in.",
+  "scope": {
+    "in": [
+      "Default model written into fresh configurations (bin/runbook/shared.json defaults.model)",
+      "Packaged model list (bin/runbook/shared.json defaults.models)",
+      "README packaged-model list that names the default"
+    ],
+    "out": [
+      "Live catalog fetch and gateway ordering logic (bin/models.js)",
+      "Model capabilities metadata (no operator-verified capabilities for the new model)",
+      "Windows-only code paths"
+    ]
+  },
+  "no_change": [
+    "Command names, flags, and CLI behavior other than the default model value",
+    "Explicit model selection precedence: --model beats SUBCONSCIOUS_MODEL beats profile MODEL",
+    "Existing profiles keep their saved MODEL value",
+    "Marathon models remain listed and selectable"
+  ],
+  "files_likely_touched": [
+    "bin/runbook/shared.json",
+    "test/profiles.test.js",
+    "README.md"
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "ears": "WHEN a fresh profile is created THEN its default model SHALL be the exact non-Marathon id subconscious/deepseek-v4.1-flash-1017.",
+      "kind": "behavior",
+      "example": {
+        "given": "node bin/cli.js -p fresh config create on a clean SUBC_CONFIG_DIR (base revision first observed MODEL=subconscious/glm-5.3-marathon)",
+        "expect": "the created profiles/fresh.env contains MODEL=subconscious/deepseek-v4.1-flash-1017"
+      },
+      "check": "unit",
+      "command": "node --test --test-name-pattern='^a fresh configuration defaults to DeepSeek V4.1 Flash 1017$' test/profiles.test.js",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A2",
+      "ears": "WHEN the packaged model list is consulted THEN it SHALL lead with the new default and keep every Marathon model selectable.",
+      "kind": "data",
+      "example": {
+        "given": "PACKAGED_MODELS / SUPPORTED_MODELS derived from bin/runbook/shared.json",
+        "expect": "first entry is subconscious/deepseek-v4.1-flash-1017 and the Marathon models (subconscious/glm-5.3-marathon, subconscious/deepseek-v4-flash-marathon, subconscious/deepseek-v4.1-flash-marathon) remain in the list"
+      },
+      "check": "unit",
+      "command": "node --test --test-name-pattern='^the packaged list leads with the new default and keeps Marathon models selectable$' test/profiles.test.js",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A3",
+      "ears": "WHEN a user has explicitly selected a model THEN that selection SHALL keep overriding the default, exactly as on the base revision.",
+      "kind": "no-change",
+      "example": {
+        "given": "a profile MODEL or --model flag naming a live model",
+        "expect": "the named model is used; command-line overrides survive even when the saved default is gone from the catalog"
+      },
+      "check": "unit",
+      "command": "node --test --test-name-pattern='^a removed saved default yields to the first live model but explicit overrides do not$' test/profiles.test.js",
+      "must_fail_before": false,
+      "source": "ticket"
+    }
+  ],
+  "slices": [
+    {
+      "id": "S1",
+      "does": "Flip the fresh-configuration default to subconscious/deepseek-v4.1-flash-1017, add it first to the packaged list, and prove A1-A3 with focused tests.",
+      "assertions": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "check": "node --test --test-name-pattern='^a fresh configuration defaults to DeepSeek V4.1 Flash 1017$' test/profiles.test.js"
+    },
+    {
+      "id": "S2",
+      "does": "Update the README packaged-model list so the documented default matches the shipped default.",
+      "assertions": [],
+      "check": "grep -A 6 \"to the models packaged with the CLI\" README.md"
+    }
+  ],
+  "open_decisions": []
+}
