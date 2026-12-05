@@ -56,15 +56,24 @@ is_subcommand() {
 }
 
 # Whether the opencode this launch will exec defines --standalone, asked
-# of the binary itself: 2.x answers --help by listing the flag; 1.x help,
-# a missing binary, or an unusable one report no flag, and the exec below
-# then fails the same way it always did. stdin comes from /dev/null so a
-# probe never drains a piped headless prompt, and the help text is captured
-# whole rather than piped into an early-exiting reader because this script
-# runs with pipefail.
+# of the binary itself: 2.x answers --help by listing the flag. Help that
+# ran and lists no flag means OpenCode 1.x, which has no shared service to
+# stay off of, so the launch stays bare. A probe that could not ask the
+# binary at all is kept apart from both: the launch still stays bare - a
+# flag the binary's parse may not define is the reported 1.x failure -
+# but not silently, because a bare launch on a usable 2.x binary would
+# land on its shared service, the exact launch this script exists to
+# prevent; the degraded launch says so on stderr. stdin comes from
+# /dev/null so a probe never drains a piped headless prompt, and the help
+# text is captured whole rather than piped into an early-exiting reader
+# because this script runs with pipefail.
 standalone_supported() {
-  local help
-  help="$(opencode --help </dev/null 2>&1 || true)"
+  local help status=0
+  help="$(opencode --help </dev/null 2>&1)" || status=$?
+  if [[ $status -ne 0 ]]; then
+    echo "subc: could not ask opencode about --standalone (its --help failed); launching without it" >&2
+    return 1
+  fi
   [[ "$help" == *--standalone* ]]
 }
 

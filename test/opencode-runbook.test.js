@@ -361,6 +361,72 @@ test('OpenCode whose help lists no --standalone launches bare', async () => {
   }
 });
 
+// A probe that cannot ask the binary at all must not silently read as
+// "no flag": the launch still stays bare - a flag the binary's parse may
+// not define is the reported OpenCode 1.x failure - but the degraded launch
+// is visible, because a bare launch on a usable 2.x binary would land on
+// its shared service, the exact launch run.sh exists to prevent.
+test('OpenCode whose --help fails launches bare with a warning', async () => {
+  const dir = await fs.mkdtemp(path.join(testDir, 'opencode-probe-fail-'));
+  try {
+    const captured = path.join(dir, 'argv.txt');
+    await fs.writeFile(
+      path.join(dir, 'opencode'),
+      '#!/bin/sh\n' +
+        'if [ "$1" = "--help" ]; then\n' +
+        '  exit 1\n' +
+        'fi\n' +
+        '[ -n "$CAPTURED_ARGS" ] && : > "$CAPTURED_ARGS"\n' +
+        'for arg in "$@"; do\n' +
+        '  [ -n "$CAPTURED_ARGS" ] && printf \'%s\\n\' "$arg" >> "$CAPTURED_ARGS"\n' +
+        'done\n' +
+        'printf \'%s\' "$OPENCODE_CONFIG_CONTENT"\n',
+      { mode: 0o755 },
+    );
+    const baseEnv = {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      GATEWAY_URL: 'https://gateway.example',
+      API_KEY: 'sk-test',
+      MODEL: 'subconscious/glm-5.3-marathon',
+      CAPTURED_ARGS: captured,
+    };
+    const launched = async (args, prompt) => {
+      const result = runSync(
+        launchCommand('opencode', { env: baseEnv, args, prompt }),
+      );
+      assert.equal(result.status, 0, result.stderr);
+      // The degraded launch says so: the warning names what could not be
+      // asked and what subc did about it.
+      assert.match(
+        result.stderr,
+        /subc: could not ask opencode about --standalone/,
+      );
+      return (await fs.readFile(captured, 'utf8')).split('\n').slice(0, -1);
+    };
+
+    // Every form that would carry the subc-added flag stays bare and
+    // warns: the TUI, subc's own headless template, a run pass-through.
+    assert.deepEqual(await launched([]), []);
+    assert.deepEqual(await launched([], 'summarize'), ['run']);
+    assert.deepEqual(await launched(['run', 'fix it']), ['run', 'fix it']);
+    // Where the gate never runs, the caller's own words pass through with
+    // no warning: an explicit --standalone is the caller's own choice, and
+    // a subcommand takes no --standalone at the root position.
+    for (const args of [['--standalone'], ['models']]) {
+      const result = runSync(launchCommand('opencode', { env: baseEnv, args }));
+      assert.equal(result.status, 0, result.stderr);
+      assert.doesNotMatch(result.stderr, /could not ask opencode/);
+      assert.deepEqual(
+        (await fs.readFile(captured, 'utf8')).split('\n').slice(0, -1),
+        args,
+      );
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 // OpenCode 2.x sends OPENCODE_API_KEY to opencode.ai as the key for its own
 // models, so the Subconscious key must reach OpenCode under no other name
 // than SUBCONSCIOUS_API_KEY, which only the Subconscious provider reads.

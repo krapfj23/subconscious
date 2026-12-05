@@ -5,7 +5,7 @@
   "goal": "Make `subc opencode` launch the OpenCode TUI on the Subconscious gateway on both demonstrated OpenCode lines - 1.19.6 (npm `latest` for opencode-ai, exactly what subc's own missing-binary advice installs) and 2.4.5 (the verified working path) - with the 2.4.5 exec'd argv unchanged (`opencode --standalone` for the TUI, `opencode run --standalone` for headless) and with no subc-added `--standalone` reaching a binary that does not define it.",
   "scope": {
     "in": [
-      "bin/runbook/opencode/run.sh - gate the subc-added --standalone on the installed binary's own --help (stdin from /dev/null, no timeout(1) dependency, pipefall-safe capture): insert the flag, same positions as today, only when the help lists it; otherwise launch bare",
+      "bin/runbook/opencode/run.sh - gate the subc-added --standalone on the installed binary's own --help (stdin from /dev/null, no timeout(1) dependency, pipefall-safe capture): insert the flag, same positions as today, only when the help ran and lists it; help that ran and lists no flag (OpenCode 1.x, no shared service) launches bare, and a probe that could not ask the binary at all (nonzero --help exit) also launches bare but prints one stderr line naming the degraded launch, because a bare launch on a usable 2.x binary would land on its shared service and must not be silent (revise-round finding R1)",
       "bin/runbook/opencode/agent.json - launch.headless_argv only: [\"opencode\",\"run\",\"--standalone\",\"{args}\"] becomes [\"opencode\",\"run\",\"{args}\"]; run.sh's gated run-branch re-inserts the flag on supported binaries, keeping the 2.4.5 exec'd argv byte-identical",
       "test/opencode-runbook.test.js - the fakeOpenCode stub answers --help with help text containing --standalone (2.x-like) so existing private-server assertions hold; add a 1.x-like stub (help without the flag) asserting: TUI adds no flag, headless yields [run], run pass-through yields [run, <args>], explicit --standalone and subcommands still pass through",
       "test/agent-launch.test.js - update the golden headless plan argv to drop the hard-coded flag"
@@ -93,7 +93,7 @@
     },
     {
       "id": "TES-38-U1",
-      "ears": "WHEN the repo suite runs (`npm test`) with the fix's in-repo test coverage shipped THEN the opencode runbook tests prove the gate through stub binaries: a 2.x-like stub (help lists --standalone) keeps every existing private-server assertion holding (TUI [--standalone], headless [run, --standalone], `run` pass-through [run, --standalone, <args>], explicit --standalone/--server and subcommand pass-through), and a 1.x-like stub (help without the flag) asserts: TUI launch adds no flag, headless plan yields [run], `run` pass-through yields [run, <args>]; with only the test additions applied to the base tree the 1.x-like cases fail (the base's run.sh inserts the flag unconditionally) - the unit-level mirror of the reported symptom.",
+      "ears": "WHEN the repo suite runs (`npm test`) with the fix's in-repo test coverage shipped THEN the opencode runbook tests prove the gate through stub binaries: a 2.x-like stub (help lists --standalone) keeps every existing private-server assertion holding (TUI [--standalone], headless [run, --standalone], `run` pass-through [run, --standalone, <args>], explicit --standalone/--server and subcommand pass-through), a 1.x-like stub (help without the flag) asserts: TUI launch adds no flag, headless plan yields [run], `run` pass-through yields [run, <args>], and a probe-failing stub (help exits nonzero) asserts the same bare launches plus the one stderr warning that keeps a could-not-ask probe from silently reading as no-flag (and no warning where the gate never runs: explicit --standalone, subcommands); with only the test additions applied to the base tree the 1.x-like and probe-failing cases fail (the base's run.sh inserts the flag unconditionally and prints no warning) - the unit-level mirror of the reported symptom and revise-round finding R1.",
       "kind": "behavior",
       "check": "unit",
       "command": "npm test",
@@ -114,6 +114,14 @@
         "TES-38-U1"
       ],
       "check": "npm test"
+    },
+    {
+      "id": "S2",
+      "does": "Keep a failed help probe from silently reading as no-flag: run.sh distinguishes a probe that could not ask the binary (nonzero --help exit) from one that ran and listed no flag, warns once on stderr for the degraded bare launch, and a probe-failing stub test covers the state (revise-round finding R1).",
+      "assertions": [
+        "TES-38-U1"
+      ],
+      "check": "node --test --test-name-pattern='^OpenCode whose --help fails launches bare with a warning$' test/opencode-runbook.test.js"
     }
   ],
   "open_decisions": []
