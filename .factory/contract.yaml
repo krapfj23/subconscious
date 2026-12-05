@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "contract/v0",
+  "ticket": "TES-38",
+  "size": "full",
+  "goal": "Make `subc opencode` launch the OpenCode TUI on the Subconscious gateway on both demonstrated OpenCode lines - 1.19.6 (npm `latest` for opencode-ai, exactly what subc's own missing-binary advice installs) and 2.4.5 (the verified working path) - with the 2.4.5 exec'd argv unchanged (`opencode --standalone` for the TUI, `opencode run --standalone` for headless) and with no subc-added `--standalone` reaching a binary that does not define it.",
+  "scope": {
+    "in": [
+      "bin/runbook/opencode/run.sh - gate the subc-added --standalone on the installed binary's own --help (stdin from /dev/null, no timeout(1) dependency, pipefall-safe capture): insert the flag, same positions as today, only when the help lists it; otherwise launch bare",
+      "bin/runbook/opencode/agent.json - launch.headless_argv only: [\"opencode\",\"run\",\"--standalone\",\"{args}\"] becomes [\"opencode\",\"run\",\"{args}\"]; run.sh's gated run-branch re-inserts the flag on supported binaries, keeping the 2.4.5 exec'd argv byte-identical",
+      "test/opencode-runbook.test.js - the fakeOpenCode stub answers --help with help text containing --standalone (2.x-like) so existing private-server assertions hold; add a 1.x-like stub (help without the flag) asserting: TUI adds no flag, headless yields [run], run pass-through yields [run, <args>], explicit --standalone and subcommands still pass through",
+      "test/agent-launch.test.js - update the golden headless plan argv to drop the hard-coded flag"
+    ],
+    "out": [
+      "bin/windows/* - the native Windows launcher passes no --standalone for the TUI and refuses headless; nothing demonstrated broken there",
+      "install advice / version pinning - display-only data; would not fix existing 1.19.6 installs",
+      "install.minimum_version gating - null today; warn-only mechanism",
+      "sessions-resume compatibility on OpenCode 1.x - undemonstrated (1.19.6's root help does list --session; the gated TUI branch covers it mechanically but no observation exists)",
+      "CHANGELOG.md / package.json version - Release Please owns them",
+      "the factory regression probe - tester-authored factory artifact outside the repository; never added to the branch"
+    ]
+  },
+  "no_change": [
+    "The OpenCode 2.4.5 exec'd argv: exactly `opencode --standalone` for the TUI and `opencode run --standalone` for headless",
+    "Explicit user-passed --standalone/--server and diagnostic-subcommand pass-through in run.sh",
+    "Existing command names, gateway config assembly, profile handling, model discovery, and the native TUI (tui/)"
+  ],
+  "files_likely_touched": [
+    "bin/runbook/opencode/run.sh",
+    "bin/runbook/opencode/agent.json",
+    "test/opencode-runbook.test.js",
+    "test/agent-launch.test.js"
+  ],
+  "assertions": [
+    {
+      "id": "TES-38-R1",
+      "ears": "WHEN the baseline-reproduced public entry point runs - command verbatim `SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode`, cwd = checkout root of krapfj23/subconscious, opencode 1.19.6 (npm dist-tag latest, exactly what subc's own missing-binary advice installs) first on PATH, on Linux in a real 100x30 PTY with a 40s hard timeout - THEN `subc opencode` draws and holds the OpenCode TUI on the Subconscious gateway ('Ask anything' present while the child is still alive at window close, no opencode usage/help table, no self-exit 1); at the base 20c5831a294e181f8d355572517f80d5264a0420 the same probe instead observes the reported symptom - opencode's own help table then self-exit 1 with no TUI ever drawn, 3/3 byte-identical - and prints FACTORY_REGRESSION TES-38-R1 FAIL with that public invocation.",
+      "kind": "behavior",
+      "check": "e2e",
+      "command": "SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode",
+      "platform": "linux",
+      "verification_plan": {
+        "repeats": 3,
+        "pass_condition": "Three uniform runs in a real 100x30 PTY with a 40s hard timeout, opencode 1.19.6 verified via `opencode --version` before judging (version mismatch -> plain error, exit 2, no FACTORY_REGRESSION line): PASS iff the capture shows the TUI drawn ('Ask anything' present) while the child is still alive at window close (killed by the probe, not self-exited) and contains no opencode usage/help table; FAIL iff the child self-exits with status 1 and the capture ends in opencode's own help table with no TUI markers ever drawn. Elapsed time never decides: the probe holds the process-end event pending inside the window and observes the draw event first; the baseline's ~1.1s self-exit is recorded context, not the criterion."
+      },
+      "slice": "S1",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "TES-38-R2",
+      "ears": "WHEN the same opencode-1.19.6 environment runs both public entry points through a PATH shim that records the exec'd argument words (TUI `SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode`; headless `SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode headless \"summarize\"`) THEN no subc-added `--standalone` reaches the binary: the TUI launch records no flag words and the headless launch records exactly [run]; at the base both entry points record the flag the binary does not define (TUI [--standalone], headless [run, --standalone] - shim-verified, byte-identical records on both OpenCode lines) and 1.19.6 rejects each (help/usage dump, exit 1; the run-subcommand rejection probed directly as `opencode run --standalone`), which prints FACTORY_REGRESSION TES-38-R2 FAIL with the failing public invocation.",
+      "kind": "behavior",
+      "check": "e2e",
+      "command": "SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode; SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode headless \"summarize\"",
+      "platform": "linux",
+      "verification_plan": {
+        "repeats": 3,
+        "pass_condition": "Three uniform runs per entry point with the shim first on PATH and the arm version verified before judging: PASS iff the TUI shim log contains no `--standalone` and the headless shim log is exactly [run]; FAIL iff any subc-added `--standalone` appears in either log. The headless arm ends on its own (usage dump exit 1 at the base; on the fixed candidate it proceeds until the placeholder credential's gateway error ends it) and every arm still runs under the 40s hard timeout."
+      },
+      "slice": "S1",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "TES-38-P1",
+      "ears": "WHEN the identical public command `SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode` runs with opencode 2.4.5 on PATH (via `opencode upgrade --major`) in the same Linux 100x30 PTY with a 40s hard timeout THEN the verified 2.4.5 launch path is preserved: the Subconscious-gateway TUI draws and holds for the full window ('Ask anything', the 2.4.5 marker, Subconscious Gateway status, no opencode usage/help table, child alive at window close). Preservation control: no failing baseline is required or expected - this passes at the base and must pass unchanged at the candidate; any candidate regression prints FACTORY_REGRESSION TES-38-P1 FAIL.",
+      "kind": "behavior",
+      "check": "e2e",
+      "command": "SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode",
+      "platform": "linux",
+      "verification_plan": {
+        "repeats": 3,
+        "pass_condition": "Three uniform runs with `opencode --version` = 'opencode v2.4.5' verified before judging: PASS iff all three show the same shape recorded at the base - TUI markers present ('Ask anything', '2.4.5', Subconscious Gateway), child alive at window close (timeout kill), no usage/help dump; FAIL on any regression (help dump, self-exit 1, or missing TUI)."
+      },
+      "slice": "S1",
+      "must_fail_before": false,
+      "source": "ticket"
+    },
+    {
+      "id": "TES-38-P2",
+      "ears": "WHEN the two public entry points run with opencode 2.4.5 on PATH through the PATH shim THEN the exec'd argv is byte-identical to the base's: exactly [--standalone] for the TUI launch and exactly [run, --standalone] for the headless launch - the flag keeps OpenCode 2.x off its shared background server so the per-launch Subconscious provider config applies. Preservation control: passes at base and candidate; any missing or repositioned flag on 2.4.5 prints FACTORY_REGRESSION TES-38-P2 FAIL.",
+      "kind": "behavior",
+      "check": "e2e",
+      "command": "SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode; SUBCONSCIOUS_API_KEY=probe-placeholder-key node bin/cli.js opencode headless \"summarize\"",
+      "platform": "linux",
+      "verification_plan": {
+        "repeats": 3,
+        "pass_condition": "Three uniform runs per entry point with the 2.4.5 arm verified before judging: PASS iff the shim records exactly [--standalone] (TUI) and exactly [run, --standalone] (headless) in all runs; FAIL on any deviation. The headless arm self-ends on the placeholder credential's gateway error and stays under the 40s hard timeout."
+      },
+      "slice": "S1",
+      "must_fail_before": false,
+      "source": "ticket"
+    },
+    {
+      "id": "TES-38-U1",
+      "ears": "WHEN the repo suite runs (`npm test`) with the fix's in-repo test coverage shipped THEN the opencode runbook tests prove the gate through stub binaries: a 2.x-like stub (help lists --standalone) keeps every existing private-server assertion holding (TUI [--standalone], headless [run, --standalone], `run` pass-through [run, --standalone, <args>], explicit --standalone/--server and subcommand pass-through), and a 1.x-like stub (help without the flag) asserts: TUI launch adds no flag, headless plan yields [run], `run` pass-through yields [run, <args>]; with only the test additions applied to the base tree the 1.x-like cases fail (the base's run.sh inserts the flag unconditionally) - the unit-level mirror of the reported symptom.",
+      "kind": "behavior",
+      "check": "unit",
+      "command": "npm test",
+      "slice": "S1",
+      "must_fail_before": true,
+      "source": "ticket"
+    }
+  ],
+  "slices": [
+    {
+      "id": "S1",
+      "does": "Gate the subc-added --standalone on the installed OpenCode binary's own help in run.sh, drop the hard-coded flag from the headless argv template in agent.json, and ship runbook plus launch-plan tests for both OpenCode lines (2.x-like help keeps the private-server argv; 1.x-like help launches bare).",
+      "assertions": [
+        "TES-38-R1",
+        "TES-38-R2",
+        "TES-38-P1",
+        "TES-38-P2",
+        "TES-38-U1"
+      ],
+      "check": "npm test"
+    }
+  ],
+  "open_decisions": []
+}
