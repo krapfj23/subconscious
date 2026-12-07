@@ -28,7 +28,11 @@ import {
 } from './auth.js';
 import { renderBanner } from './branding.js';
 import { c } from './colors.js';
-import { feedbackCommand, printFeedbackHelp } from './feedback.js';
+import {
+  feedbackCommand,
+  printFeedbackHelp,
+  SUPPORT_EMAIL,
+} from './feedback.js';
 import {
   harnessManifestCommand,
   printHarnessManifestHelp,
@@ -149,6 +153,9 @@ ${agents}
 
   ${c.bold}Network${c.reset}
     Behind a proxy or a TLS-inspecting firewall? Run ${c.cyan}subc login help${c.reset}.
+
+  ${c.bold}Support${c.reset}
+    Questions or feedback? Contact ${c.cyan}${SUPPORT_EMAIL}${c.reset}.
 
   ${c.dim}Use subc <command> help for command-specific usage.${c.reset}
 `);
