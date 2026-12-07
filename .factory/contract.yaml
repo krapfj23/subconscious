@@ -21,11 +21,11 @@ assertions:
     kind: ui
     example:
       given: "subc --help"
-      expect: "one line with the support contact appears in the root help"
+      expect: "the root help shows one line: Questions or feedback? Contact support@subconscious.dev."
     check: unit
     command: "node --test --test-name-pattern='^root help shows the support contact$' test/help.test.js"
     must_fail_before: true
-    source: ticket
+    source: author
   - id: A2
     ears: "WHEN a user runs subc --help THE system SHALL keep every existing help section and exit with status 0."
     kind: no-change
@@ -41,12 +41,8 @@ slices:
     does: "Add the support-contact line to the root help and unit-test it."
     assertions: [A1, A2]
     check: "node --test --test-name-pattern='^root help' test/help.test.js"
-open_decisions:
-  - id: D1
-    kind: product
-    question: "What exact text should the support-contact line in subc --help carry?"
-    options:
-      - "support@subconscious.dev — the existing SUPPORT_EMAIL in bin/feedback.js, the same address subc feedback already sends to"
-      - "https://platform.subconscious.dev — the platform dashboard URL from bin/auth.js"
-      - "Author-provided text — any email, URL, or phrase Jeff chooses"
-    blocking: true
+# D1 resolved 2026-12-07 by the author's reply in the ticket's Slack thread: option 1,
+# support@subconscious.dev (SUPPORT_EMAIL from bin/feedback.js, the address subc feedback
+# already sends to). The author also asked that no messages be sent: no Slack posts,
+# acknowledgements, notices, or emails for this ticket.
+open_decisions: []
