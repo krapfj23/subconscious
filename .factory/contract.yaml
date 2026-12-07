@@ -1,0 +1,48 @@
+schemaVersion: contract/v0
+ticket: "TES-41"
+size: lite
+goal: "Root help tells the user where to get support."
+scope:
+  in:
+    - "One support-contact line in the root help printed by subc --help"
+  out:
+    - "Existing help sections"
+    - "Help exit status"
+no_change:
+  - "Existing command names"
+  - "Existing help section headings and their content"
+  - "Help exit status"
+files_likely_touched:
+  - bin/cli.js
+  - test/help.test.js
+assertions:
+  - id: A1
+    ears: "WHEN a user runs subc --help THE system SHALL show one line with the support contact."
+    kind: ui
+    example:
+      given: "subc --help"
+      expect: "the root help shows one line: Questions or feedback? Contact support@subconscious.dev."
+    check: unit
+    command: "node --test --test-name-pattern='^root help shows the support contact$' test/help.test.js"
+    must_fail_before: true
+    source: author
+  - id: A2
+    ears: "WHEN a user runs subc --help THE system SHALL keep every existing help section and exit with status 0."
+    kind: no-change
+    example:
+      given: "subc --help"
+      expect: "Usage, Auth, Profiles, Sessions, Coding agents, Hosts, Options, Examples, and Network sections all present, exit status 0"
+    check: unit
+    command: "node --test --test-name-pattern='^root help keeps existing sections and exit status$' test/help.test.js"
+    must_fail_before: false
+    source: ticket
+slices:
+  - id: S1
+    does: "Add the support-contact line to the root help and unit-test it."
+    assertions: [A1, A2]
+    check: "node --test --test-name-pattern='^root help' test/help.test.js"
+# D1 resolved 2026-12-07 by the author's reply in the ticket's Slack thread: option 1,
+# support@subconscious.dev (SUPPORT_EMAIL from bin/feedback.js, the address subc feedback
+# already sends to). The author also asked that no messages be sent: no Slack posts,
+# acknowledgements, notices, or emails for this ticket.
+open_decisions: []
