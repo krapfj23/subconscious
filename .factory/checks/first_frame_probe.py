@@ -549,8 +549,10 @@ def main():
                 verdict = ("unexpected: no frame and the process was not "
                            "running at window end (%s)" % rec["end_state"])
         else:
-            any_output_ok = (args.rows == 0 and args.cols == 0 and not args.tmux)
-            if frame or (any_output_ok and rec["nbytes"]):
+            # No stall injected (C1/C3): the pass condition is the painted
+            # frame itself (review finding R6 tightened this from 'any
+            # application output' — the frame was measured at 0x0 too).
+            if frame:
                 verdict = "PASS"
             elif rec["alive_at_window_end"]:
                 verdict = "FAIL"

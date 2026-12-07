@@ -31,7 +31,7 @@
     ".factory/checks/first_frame_probe.py"
   ],
   "preconditions": [
-    "Probe: python3 .factory/checks/first_frame_probe.py, run from the checkout root for fork-side assertions; the control assertions invoke it by absolute path ~/org/workspace/subconscious/.factory/checks/first_frame_probe.py after cd-ing into the /tmp control install. sha256 92b64331f3add49bc3c3314dc2cce31bd1b05b3405ba01ac666fe08871e155c9. It is a durable factory artifact on this branch (finding R4): any session that checks out factory/tes-42 can run every assertion verbatim.",
+    "Probe: python3 .factory/checks/first_frame_probe.py, run from the checkout root for fork-side assertions; the control assertions invoke it by absolute path ~/org/workspace/subconscious/.factory/checks/first_frame_probe.py after cd-ing into the /tmp control install. sha256 17677ef781aa33ba3cdcce2dc5dfba56d14064bcb317ee338663bdf9cc63a48d. It is a durable factory artifact on this branch (finding R4): any session that checks out factory/tes-42 can run every assertion verbatim.",
     "Exit protocol: 0 with 'FACTORY_REGRESSION <id> PASS <invocation>' for the expected outcome; 1 with 'FACTORY_REGRESSION <id> FAIL <invocation>' ONLY for the reported symptom (no drawn frame at window close while the probe is provably pending; with no stall injected, no drawn frame at window close with the child still alive); 2 setup error; 3 unexpected outcome. Exits 2 and 3 print no FACTORY_REGRESSION line.",
     "Every measured run is preceded by one warmup invocation inside the probe (stall disabled, plain pty 25x80, 30 s budget, ends at first frame). A cold Go build cache adds ~6.9-7.3 s of silent build time on the source path; the warmup absorbs it (setup exit 2 if no frame) so build time cannot masquerade as the symptom.",
     "Pending is a WINDOW-CLOSE state, never evaluated at frame-detection time (finding R3): the shim's start marker exists (it records the shim's pid), its exit marker does not, and the shim process is still alive at the moment the window closes. The prebuilt path can paint before the shim even starts (the reviewer measured the frame 14 ms before the shim's start marker); that still proves the frame preceded the probe's return, so it counts as pending at close.",
@@ -95,7 +95,7 @@
     },
     {
       "id": "TES42-C3",
-      "ears": "WHEN bare `subc` runs on a pty with a degenerate 0x0 winsize THEN the launcher SHALL still reach the TUI and emit its output rather than blocking indefinitely (tester: 0.144 s fork baseline probe-fork-0x0, 0.172 s published 6.2.0 probe620-0x0; this revise: full frame markers at 0.135 s, 1456 bytes) \u2014 closing the original session's open 0x0-hang question as a non-cause in this code path. Portable pty behavior \u2014 unscoped. Preservation control.",
+      "ears": "WHEN bare `subc` runs on a pty with a degenerate 0x0 winsize THEN the launcher SHALL still draw the TUI's painted frame rather than blocking indefinitely (tester: 0.144 s fork baseline probe-fork-0x0, 0.172 s published 6.2.0 probe620-0x0; this revise: full frame markers at 0.135-0.137 s, 1456 bytes) \u2014 closing the original session's open 0x0-hang question as a non-cause in this code path, and per review finding R6 the pass condition is the painted frame itself, not any application output. Portable pty behavior \u2014 unscoped. Preservation control.",
       "kind": "behavior",
       "check": "e2e",
       "command": "python3 .factory/checks/first_frame_probe.py --id TES42-C3 --rows 0 --cols 0 --term xterm-256color --window 4 --guard-no-native node bin/cli.js",
@@ -103,7 +103,7 @@
       "source": "ticket",
       "verification_plan": {
         "repeats": 1,
-        "pass_condition": "The run prints 'FACTORY_REGRESSION TES42-C3 PASS node bin/cli.js' and exits 0: a painted frame (or any application output) observed within the window at 0x0 winsize \u2014 no indefinite block."
+        "pass_condition": "The run prints 'FACTORY_REGRESSION TES42-C3 PASS node bin/cli.js' and exits 0: the painted frame (the same painted-logo predicate as TES42-R1) observed within the window at 0x0 winsize \u2014 no indefinite block, and no lesser output counts as a pass."
       }
     },
     {
