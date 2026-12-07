@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "contract/v0",
+  "ticket": "TES-42",
+  "size": "lite",
+  "goal": "Preserve the fork baseline's already-correct startup ordering and the replayed outcome: on a TTY, bare `subc` (package.json bin maps subc to bin/cli.js, exercised as `node bin/cli.js` from the checkout root) draws its first TUI frame — alt-screen enter plus logo — before the OpenCode DB startup probe returns; with that probe held pending, a drawn frame must appear while the probe is still pending, and the 6.2.0-shaped startup the report matches (zero bytes until the synchronous pre-spawn probe returns, ~5.1 s capped) must fail the regression check. The fork baseline never went blank in any tested condition (first frame 0.060-0.386 s including a 20 s stalled probe); the reported indefinite macOS blank is not reproduced here (no macOS host) and no native macOS fix is claimed.",
+  "scope": {
+    "in": [
+      "Bare public command `subc` on a TTY (package.json bin maps subc to bin/cli.js; exercised as `node bin/cli.js` from the checkout root) — its startup-to-first-frame ordering",
+      "The OpenCode DB startup probe path: bin/tui.js runTuiOnce / startRemote / onSpawn ordering, bin/sessions.js discoverSessions and commandResult, bin/command-output.js runCommand",
+      "First-render behavior under a pending startup dependency, a silent terminal, real tmux, a degenerate 0x0 winsize, and the packaged prebuilt path (scripts/build-tui.js --host writing bin/native)",
+      "The regression probe and preservation controls as factory artifacts outside the target repository (~/org/workspace/.tes42-checks/first_frame_probe.py), never on the worker's branch"
+    ],
+    "out": [
+      "Published npm package subconscious-cli@6.2.0 and upstream history — historical control for the FAIL side only; the fork is the target and frozen-snapshot rules forbid upstream release work",
+      "macOS-native behavior — no macOS host or Terminal.app exists in this environment; the reporter's multi-minute duration stays an unverified assumption and no native macOS fix is claimed",
+      "The terminal capability-query timeout proposed in the historical ticket — evidence falsified the query-wait hypothesis (a terminal answering nothing still gets a prompt draw on both versions), so nothing is implemented for it",
+      "Cold Go build-cache silence in source checkouts (~6.9-7.3 s before first draw) — source builds only, never the packaged prebuilt path users run",
+      "Post-first-frame behavior: session-list loading after the frame, catalog/gateway errors, update prompts"
+    ]
+  },
+  "no_change": [
+    "bin/tui.js — the deferred remote start (onSpawn -> startRemote) and its invariant comment",
+    "bin/sessions.js and bin/command-output.js — the async probe with SIGKILL at the deadline",
+    "bin/cli.js — the bare TTY entry path (no command, stdin and stdout TTY, TERM not dumb)",
+    "tui/ — the Go TUI source",
+    "The repository as a whole: no functional change is warranted, so no branch, commit, or PR is expected; the deliverable is the external checks"
+  ],
+  "files_likely_touched": [],
+  "assertions": [
+    {
+      "id": "TES42-R1",
+      "ears": "WHEN bare `subc` runs on a TTY while the OpenCode DB startup probe is held pending — an `opencode` shim first on PATH that sleeps 20 s, outliving the 4 s observation window — THE TUI SHALL draw its first frame (alt-screen enter CSI ?1049h plus the 'Subconscious CLI v' logo on the RAW byte stream; the capability-query preamble alone is not a drawn frame) while the probe is still provably pending (shim start marker present, no exit marker). The before-state this assertion must fail on is the 6.2.0-shaped startup the report matches: zero bytes — no preamble, no alt screen — until the synchronous pre-spawn probe returns, measured 5.101/5.106/5.102 s at 80x25 and 5.107 s inside real tmux by the tester (probe620-slowdb, probe620-slowdb-r1/-r2, probe620-tmux-slow) and re-measured in this replay at 5.115 s in an 8 s window and zero bytes with the probe still pending at the 4 s window; the fork baseline passes at 0.120 s (tester probe-fork-slowdb), 0.060 s packaged (probe-forkpack-slow) and 0.126/0.149 s (this replay), probe pending in every run. Source: tester handoff (reproduction/v0, runId 56, outcome not_reproduced) confirmed by reading code at both revisions — 6.2.0 bin/tui.js starts loadRemoteTuiUpdates before writing state and spawning (snapshot lines 461-475) and bin/sessions.js commandResult blocks in spawnSync with timeout 5_000 (lines 402-411, 431, 452-457), while the fork baseline defers the same work to onSpawn after the TUI process exists (bin/tui.js 462-496, invariant comment at 462-463) and probes through the async bin/command-output.js runCommand. The check establishes ORDER by holding the probe's return pending and observing the first frame — an elapsed-time bound alone cannot establish it; the 4 s window merely sits inside 6.2.0's internal 5 s cap so the before-state stays probe-pending at window close. Terminal conditions: a real pty with nonzero winsize 80x25, TERM=xterm-256color, a terminal that answers none of the capability queries (Apple Terminal.app's behavior for those private queries), warm Go build caches (the probe warmups first; a cold cache adds ~6.9-7.3 s of silent build time and would false-fail). The asserted behavior is portable Node launcher ordering, not OS behavior, so the assertion is unscoped; the stalled shim is a simulated condition standing in for a slow or stuck OpenCode DB, not an observed platform fact.",
+      "kind": "ui",
+      "check": "e2e",
+      "command": "python3 ~/org/workspace/.tes42-checks/first_frame_probe.py --rows 25 --cols 80 --term xterm-256color --window 4 --stall-opencode 20 node bin/cli.js",
+      "must_fail_before": true,
+      "source": "ticket",
+      "verification_plan": {
+        "repeats": 3,
+        "pass_condition": "All 3 runs at the pinned baseline 20c5831a print 'FACTORY_REGRESSION TES42-R1 PASS node bin/cli.js' and exit 0 — a drawn frame observed while the shim's start marker is present and its exit marker is absent (probe still pending) — and 2 control runs against npm subconscious-cli@6.2.0 (integrity sha512-TjBNkBG3UcHuJ7LLIw4rQAZr7tzFDWUDWp/ySPtLjxojuPuKfdHDwBznEScpBjtKjigEQv805dDdlAxGBTaqGw==, identical to the tester's install) print 'FACTORY_REGRESSION TES42-R1 FAIL ./node_modules/.bin/subc' and exit 1: no drawn frame at window end with the probe still pending (re-measured in this replay: zero bytes at the 4 s window; first byte 5.115 s at 8 s). Precondition fixed before any candidate run: one warmup invocation per checkout with the stall disabled, until first frame. A baseline repeat with no frame at window end fails verification even if later repeats pass; after confirming warm caches exactly one re-run is allowed — a second miss is a real failure, not flake."
+      }
+    },
+    {
+      "id": "TES42-C1",
+      "ears": "WHEN bare `subc` runs on a TTY under a terminal that answers none of the startup capability queries (DECRQM 2026/2027, kitty keyboard push, DA1 — Apple Terminal.app's behavior for these private queries) with no stall anywhere THEN the TUI SHALL still draw its first frame promptly, keeping terminal-query silence ruled out as a cause (tester: 0.295-0.296 s fork baseline probe-fork-warm, 0.101-0.105 s published 6.2.0 probe620-silent/probe620-control; this replay: 0.386 s baseline control). Source: tester handoff; the ticket's historical 'consider adding a query-response timeout' stays unimplemented because evidence falsified the hypothesis it answers. Portable — unscoped.",
+      "kind": "ui",
+      "check": "e2e",
+      "command": "python3 ~/org/workspace/.tes42-checks/first_frame_probe.py --rows 25 --cols 80 --term xterm-256color --window 4 node bin/cli.js",
+      "must_fail_before": false,
+      "source": "ticket",
+      "verification_plan": {
+        "repeats": 2,
+        "pass_condition": "Every run prints 'FACTORY_REGRESSION TES42-C1 PASS node bin/cli.js' and exits 0: a first drawn frame within the 4 s window with no terminal replies and no stall. Preservation control — no failing baseline required."
+      }
+    },
+    {
+      "id": "TES42-C2",
+      "ears": "WHEN bare `subc` runs inside a real tmux server (TERM=tmux-256color — the report's terminal layer; the reporter ran macOS Terminal.app inside a tmux window) while the OpenCode DB probe is held pending THEN the TUI SHALL draw its first frame inside the tmux pane while the probe is still pending (tester: 0.133 s fork baseline probe-fork-tmux and 0.120 s with the stall probe-fork-slowdb; published 6.2.0 zero bytes until 5.107 s inside tmux, probe620-tmux-slow chunks showing tmux startup at 0.006/0.007 s then nothing). Source: tester handoff; tmux 3.3a on Linux is the closest exercisable layer — Terminal.app itself is macOS-only and not exercisable in this environment. Portable — unscoped.",
+      "kind": "ui",
+      "check": "e2e",
+      "command": "python3 ~/org/workspace/.tes42-checks/first_frame_probe.py --tmux --rows 25 --cols 80 --term tmux-256color --window 4 --stall-opencode 20 node bin/cli.js",
+      "must_fail_before": false,
+      "source": "ticket",
+      "verification_plan": {
+        "repeats": 1,
+        "pass_condition": "The run prints 'FACTORY_REGRESSION TES42-C2 PASS node bin/cli.js' and exits 0: a first drawn frame inside the real tmux pane within the window while the shim is still pending. Preservation control — no failing baseline required."
+      }
+    },
+    {
+      "id": "TES42-C3",
+      "ears": "WHEN bare `subc` runs on a pty with a degenerate 0x0 winsize THEN the launcher SHALL still reach the TUI and emit its output rather than blocking indefinitely (tester: 0.144 s fork baseline probe-fork-0x0, 0.172 s published 6.2.0 probe620-0x0 — closing the original session's open 0x0-hang question as a non-cause in this code path). Source: tester handoff. Portable pty behavior — unscoped.",
+      "kind": "behavior",
+      "check": "e2e",
+      "command": "python3 ~/org/workspace/.tes42-checks/first_frame_probe.py --rows 0 --cols 0 --term xterm-256color --window 4 node bin/cli.js",
+      "must_fail_before": false,
+      "source": "ticket",
+      "verification_plan": {
+        "repeats": 1,
+        "pass_condition": "The run prints 'FACTORY_REGRESSION TES42-C3 PASS node bin/cli.js' and exits 0: application output observed within the window at 0x0 winsize — no indefinite block. Preservation control — no failing baseline required."
+      }
+    },
+    {
+      "id": "TES42-C4",
+      "ears": "WHEN the prebuilt host TUI binary is built the way the npm package ships it (node scripts/build-tui.js --host, writing bin/native/subc-tui-<os>-<arch> — the install shape the reporter actually ran: /opt/homebrew/bin/subc linking into lib/node_modules/subconscious-cli) and bare `subc` runs with the OpenCode DB probe held pending THEN the TUI SHALL draw its first frame promptly with no Go build at invocation time (tester: 0.064 s probe-forkpack, 0.060 s probe-forkpack-slow). Source: tester handoff. Portable — unscoped.",
+      "kind": "ui",
+      "check": "e2e",
+      "command": "node scripts/build-tui.js --host && python3 ~/org/workspace/.tes42-checks/first_frame_probe.py --rows 25 --cols 80 --term xterm-256color --window 4 --stall-opencode 20 node bin/cli.js",
+      "must_fail_before": false,
+      "source": "ticket",
+      "verification_plan": {
+        "repeats": 1,
+        "pass_condition": "The run prints 'FACTORY_REGRESSION TES42-C4 PASS node bin/cli.js' and exits 0: a first drawn frame within the window with the prebuilt binary and the probe still pending. Preservation control — no failing baseline required."
+      }
+    }
+  ]
+}
