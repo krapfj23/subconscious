@@ -29,9 +29,7 @@
     "bin/auth.js",
     "bin/cli.js",
     "test/auth-login.test.js",
-    "README.md",
-    "package.json",
-    "package-lock.json"
+    "README.md"
   ],
   "assertions": [
     {
@@ -171,7 +169,7 @@
     },
     {
       "id": "S2",
-      "does": "Honor proxy variables for the login requests: resolveProxyForUrl and proxyFetch in bin/net.js, default fetch wiring in bin/auth.js, the dependency from OD1 (package.json + lock) or the built-in tunnel, and the '^proxy selection' plus proxy e2e tests. Gated on the OD1 answer.",
+      "does": "Honor proxy variables for the login requests: resolveProxyForUrl and proxyFetch (CONNECT tunnel on node:net/node:tls/node:https, no new dependency, per the OD1 resolution) in bin/net.js, default fetch wiring in bin/auth.js, the '^proxy selection' plus proxy e2e tests, and the OD1 resolution recorded in the contract.",
       "assertions": [
         "A4",
         "A5",
@@ -179,11 +177,10 @@
         "A7"
       ],
       "files": [
+        ".factory/contract.yaml",
         "bin/net.js",
         "bin/auth.js",
-        "test/auth-login.test.js",
-        "package.json",
-        "package-lock.json"
+        "test/auth-login.test.js"
       ],
       "check": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A4,A5,A6,A7"
     },
@@ -209,8 +206,11 @@
         "undici ^6.21.0 runtime dependency (recommended)",
         "built-in node:net/node:tls CONNECT tunnel"
       ],
-      "blocking": true,
-      "gates": "S2 only; S1 and S3 are independent of the answer"
+      "blocking": false,
+      "gates": "S2 only; S1 and S3 are independent of the answer",
+      "status": "resolved",
+      "resolution": "Option 2 — hand-roll the CONNECT tunnel with Node built-ins (node:net/node:tls/node:https only); the CLI stays dependency-free, so package.json and package-lock.json are untouched.",
+      "resolved_by": "Jeff Krapf (ticket owner), 2026-12-08, relayed by Codex in the TES-48 OD1 thread (case02 import event 61, graded answer judgment 15)"
     }
   ]
 }

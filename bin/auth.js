@@ -16,7 +16,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { c } from './colors.js';
-import { describeNetworkError } from './net.js';
+import { describeNetworkError, proxyFetch } from './net.js';
 import {
   clearProfileApiKey,
   DEFAULT_PROFILE,
@@ -129,7 +129,7 @@ function terminalLink(url) {
   return `\u001b]8;;${url}\u0007${url}\u001b]8;;\u0007`;
 }
 
-export async function registerDeviceLogin(platformUrl, fetchImpl = fetch) {
+export async function registerDeviceLogin(platformUrl, fetchImpl = proxyFetch) {
   const res = await fetchImpl(`${platformUrl}/api/cli/device/register`, {
     method: 'POST',
     signal: AbortSignal.timeout(8000),
@@ -147,7 +147,7 @@ export async function registerDeviceLogin(platformUrl, fetchImpl = fetch) {
 export async function pollDeviceLogin(
   platformUrl,
   deviceCode,
-  fetchImpl = fetch,
+  fetchImpl = proxyFetch,
 ) {
   const res = await fetchImpl(`${platformUrl}/api/cli/device/token`, {
     method: 'POST',
@@ -197,7 +197,7 @@ async function saveLoginKey(profileName, token) {
 export async function loginCommand(_argv = [], options = {}) {
   const profileName = options.profileName || DEFAULT_PROFILE;
   const existing = await getApiKey(options.profile);
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = options.fetchImpl || proxyFetch;
 
   if (existing) {
     const profile = await ensureProfile(profileName, existing.key);
