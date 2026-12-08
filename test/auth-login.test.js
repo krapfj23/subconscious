@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pollDeviceLogin, registerDeviceLogin } from '../bin/auth.js';
+import { describeNetworkError } from '../bin/net.js';
 
 const authModule = fileURLToPath(new URL('../bin/auth.js', import.meta.url));
 
@@ -84,4 +85,70 @@ test('loginCommand saves the polled key', async () => {
   );
   assert.equal(config.subconscious_api_key, 'sk-from-device-login');
   await fs.rm(dir, { recursive: true, force: true });
+});
+
+test('login failure message includes the cause code and host', () => {
+  const cause = Object.assign(new Error('connect ECONNREFUSED'), {
+    code: 'ECONNREFUSED',
+    address: '127.0.0.1',
+    port: 59999,
+  });
+  const error = new TypeError('fetch failed', { cause });
+  const message = describeNetworkError(
+    error,
+    'https://platform.subconscious.dev/api/cli/device/register',
+  );
+  assert.match(message, /ECONNREFUSED/);
+  assert.match(message, /127\.0\.0\.1:59999/);
+});
+
+test('login failure message lists every host from a nested AggregateError', () => {
+  const first = Object.assign(new Error('connect ECONNREFUSED 127.0.0.2:443'), {
+    code: 'ECONNREFUSED',
+  });
+  const second = Object.assign(
+    new Error('connect ECONNREFUSED 127.0.0.3:443'),
+    {
+      code: 'ECONNREFUSED',
+    },
+  );
+  const aggregate = new AggregateError([first, second], 'connect ECONNREFUSED');
+  const intermediate = new Error('fetch failed', { cause: aggregate });
+  const error = new TypeError('fetch failed', { cause: intermediate });
+  const message = describeNetworkError(
+    error,
+    'https://probe.test/api/cli/device/token',
+  );
+  assert.match(message, /127\.0\.0\.2:443/);
+  assert.match(message, /127\.0\.0\.3:443/);
+});
+
+test('login failure message keeps plain platform errors unchanged', () => {
+  const message = describeNetworkError(
+    new Error('Login code expired. Please try again.'),
+    'https://platform.subconscious.dev/api/cli/device/token',
+  );
+  assert.equal(message, 'Login code expired. Please try again.');
+});
+
+test('login failure message adds the platform host when the cause has none', () => {
+  const timeout = new Error('The operation was aborted due to timeout');
+  timeout.name = 'TimeoutError';
+  const message = describeNetworkError(
+    timeout,
+    'http://127.0.0.1:59999/api/cli/device/token',
+  );
+  assert.match(message, /\(connecting to http:\/\/127\.0\.0\.1:59999/);
+});
+
+test('login failure message keeps a top-level network error readable', () => {
+  const error = Object.assign(
+    new Error('connect ECONNREFUSED 127.0.0.1:18080'),
+    { code: 'ECONNREFUSED', address: '127.0.0.1', port: 18080 },
+  );
+  const message = describeNetworkError(
+    error,
+    'https://platform.subconscious.dev/api/cli/device/register',
+  );
+  assert.equal(message, 'connect ECONNREFUSED 127.0.0.1:18080');
 });

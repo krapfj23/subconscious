@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "contract/v0",
+  "ticket": "TES-48",
+  "size": "full",
+  "goal": "subc login shows the underlying network cause (code and host) when registration or polling fails, sends the login requests through the configured proxy variables with NO_PROXY/no_proxy exemptions, and keeps subc update-key as the documented no-network fallback.",
+  "scope": {
+    "in": [
+      "subc login registration and polling failure messages",
+      "proxy environment selection for the login registration and polling requests",
+      "login help and README documentation of proxy support and the update-key fallback",
+      "tests for network failure and proxy selection"
+    ],
+    "out": [
+      "network behavior of whoami, update-check, models, usage, feedback and upgrade",
+      "subc update-key behavior (kept exactly as is)",
+      "login success-path output and credential storage",
+      "bounding DNS-resolution hangs on the direct path (observed at base, not requested by the ticket; see unresolved)"
+    ]
+  },
+  "no_change": [
+    "subc update-key command surface and offline behavior",
+    "login success output and saved credential locations",
+    "SUBCONSCIOUS_URL and profile PLATFORM_URL precedence",
+    "existing command names and config.json format"
+  ],
+  "files_likely_touched": [
+    ".factory/contract.yaml",
+    "bin/net.js",
+    "bin/auth.js",
+    "bin/cli.js",
+    "test/auth-login.test.js",
+    "README.md",
+    "package.json",
+    "package-lock.json"
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "ears": "WHEN subc login cannot reach the platform during registration THE system SHALL print the underlying network error code and host in the failure message, keep the update-key hint, and exit nonzero.",
+      "kind": "behavior",
+      "example": {
+        "given": "node bin/cli.js login with SUBCONSCIOUS_URL=http://127.0.0.1:<closed port> and no proxy variables",
+        "expect": "stderr contains ECONNREFUSED and 127.0.0.1:<port> in the failure output plus the update-key hint, exit 1"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A1",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A2",
+      "ears": "WHEN registration succeeds but a polling request never gets an answer THE system SHALL name the target host in the timeout failure message.",
+      "kind": "behavior",
+      "example": {
+        "given": "the poll endpoint accepts the connection and never responds",
+        "expect": "the failure line on stderr mentions the timeout and contains the platform host:port, exit 1"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A2",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A3",
+      "ears": "WHEN a login failure carries nested causes or several network errors THE system SHALL surface every underlying code and host, and non-network errors SHALL print their message unchanged.",
+      "kind": "behavior",
+      "example": {
+        "given": "unit tests for the failure formatter",
+        "expect": "at least 3 tests matching '^login failure message' pass: cause code+host, AggregateError multi-host, plain errors unchanged"
+      },
+      "check": "unit",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A3",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A4",
+      "ears": "WHEN HTTPS_PROXY or https_proxy is set THE system SHALL send the login registration request through that proxy.",
+      "kind": "behavior",
+      "example": {
+        "given": "HTTPS_PROXY and https_proxy point at a local logging proxy (default platform URL)",
+        "expect": "the proxy observes CONNECT platform.subconscious.dev:443"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A4",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A5",
+      "ears": "WHEN only HTTP_PROXY or http_proxy is set THE system SHALL still send the https registration request through that proxy.",
+      "kind": "behavior",
+      "example": {
+        "given": "HTTP_PROXY and http_proxy point at a local logging proxy, https pair unset",
+        "expect": "the proxy observes CONNECT platform.subconscious.dev:443"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A5",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A6",
+      "ears": "WHEN proxy variables point at an unusable proxy but NO_PROXY or no_proxy exempts the platform host THE system SHALL connect directly and complete login.",
+      "kind": "behavior",
+      "example": {
+        "given": "all four proxy variables at dead loopback ports and NO_PROXY=no_proxy=127.0.0.1 with a working local platform",
+        "expect": "login completes with exit 0 and the key saved (control: also passes on the base revision, where proxies are ignored)"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A6",
+      "must_fail_before": false,
+      "source": "ticket"
+    },
+    {
+      "id": "A7",
+      "ears": "WHEN resolving the proxy for a login request THE system SHALL apply https_proxy/HTTPS_PROXY with the http_proxy/HTTP_PROXY fallback and NO_PROXY/no_proxy host exemptions (exact, dot-suffix, wildcard, port-scoped).",
+      "kind": "behavior",
+      "example": {
+        "given": "unit tests for proxy selection",
+        "expect": "at least 4 tests matching '^proxy selection' pass, covering case variants, the fallback and the exemption forms"
+      },
+      "check": "unit",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A7",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "U1",
+      "ears": "WHEN a user runs subc update-key THE system SHALL update the profile and config offline and exit zero.",
+      "kind": "behavior",
+      "example": {
+        "given": "node bin/cli.js update-key sk-tes48-probe-key with a fresh config dir",
+        "expect": "exit 0, 'API key updated.' printed, config.json carries the key (control: also passes on the base revision)"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" U1",
+      "must_fail_before": false,
+      "source": "ticket"
+    },
+    {
+      "id": "D1",
+      "ears": "WHEN a user runs subc login help THE system SHALL document the honored proxy variables and the offline update-key fallback.",
+      "kind": "ui",
+      "example": {
+        "given": "node bin/cli.js login help",
+        "expect": "output mentions HTTPS_PROXY and update-key, exit 0"
+      },
+      "check": "static",
+      "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" D1",
+      "must_fail_before": true,
+      "source": "ticket"
+    }
+  ],
+  "slices": [
+    {
+      "id": "S1",
+      "does": "Add the contract file and surface network causes in login failures: describeNetworkError in new bin/net.js, wired into both catch sites in bin/auth.js, plus the '^login failure message' formatter tests.",
+      "assertions": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "files": [
+        ".factory/contract.yaml",
+        "bin/net.js",
+        "bin/auth.js",
+        "test/auth-login.test.js"
+      ],
+      "check": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A1,A2,A3,U1"
+    },
+    {
+      "id": "S2",
+      "does": "Honor proxy variables for the login requests: resolveProxyForUrl and proxyFetch in bin/net.js, default fetch wiring in bin/auth.js, the dependency from OD1 (package.json + lock) or the built-in tunnel, and the '^proxy selection' plus proxy e2e tests. Gated on the OD1 answer.",
+      "assertions": [
+        "A4",
+        "A5",
+        "A6",
+        "A7"
+      ],
+      "files": [
+        "bin/net.js",
+        "bin/auth.js",
+        "test/auth-login.test.js",
+        "package.json",
+        "package-lock.json"
+      ],
+      "check": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" A4,A5,A6,A7"
+    },
+    {
+      "id": "S3",
+      "does": "Document proxy support and the offline fallback in bin/cli.js login help and the README Authentication section; run the full battery plus biome lint, tsc typecheck and the full test suite.",
+      "assertions": [
+        "D1"
+      ],
+      "files": [
+        "bin/cli.js",
+        "README.md"
+      ],
+      "check": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" all"
+    }
+  ],
+  "open_decisions": [
+    {
+      "id": "OD1",
+      "kind": "tradeoff",
+      "question": "Mechanism for honoring the proxy variables: add undici ^6.21.0 (the package's first runtime dependency) or hand-roll a CONNECT tunnel on Node built-ins?",
+      "options": [
+        "undici ^6.21.0 runtime dependency (recommended)",
+        "built-in node:net/node:tls CONNECT tunnel"
+      ],
+      "blocking": true,
+      "gates": "S2 only; S1 and S3 are independent of the answer"
+    }
+  ]
+}

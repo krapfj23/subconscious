@@ -16,6 +16,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { c } from './colors.js';
+import { describeNetworkError } from './net.js';
 import {
   clearProfileApiKey,
   DEFAULT_PROFILE,
@@ -225,7 +226,9 @@ export async function loginCommand(_argv = [], options = {}) {
   try {
     registered = await registerDeviceLogin(platformUrl, fetchImpl);
   } catch (error) {
-    console.error(`  ${c.red}✗ ${error.message}${c.reset}`);
+    console.error(
+      `  ${c.red}✗ ${describeNetworkError(error, `${platformUrl}/api/cli/device/register`)}${c.reset}`,
+    );
     printLoginFallback();
     console.log();
     process.exitCode = 1;
@@ -299,7 +302,9 @@ export async function loginCommand(_argv = [], options = {}) {
   } catch (error) {
     clearInterval(spinner);
     process.stdout.write(`\r${' '.repeat(50)}\r`);
-    console.error(`  ${c.red}✗ ${error.message}${c.reset}`);
+    console.error(
+      `  ${c.red}✗ ${describeNetworkError(error, `${platformUrl}/api/cli/device/token`)}${c.reset}`,
+    );
     printLoginFallback();
     console.log();
     process.exitCode = 1;
