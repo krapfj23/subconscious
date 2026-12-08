@@ -228,6 +228,35 @@ test('login failure message keeps a top-level network error readable', () => {
   assert.equal(message, 'connect ECONNREFUSED 127.0.0.1:18080');
 });
 
+test('login failure message surfaces a cause with an unrecognized code', () => {
+  // The measured shape of a self-signed certificate failure: fetch fails
+  // with a TLS cause whose code is outside the recognized network codes.
+  const cause = Object.assign(new Error('self-signed certificate'), {
+    code: 'DEPTH_ZERO_SELF_SIGNED_CERT',
+  });
+  const error = new TypeError('fetch failed', { cause });
+  const message = describeNetworkError(
+    error,
+    'https://platform.subconscious.dev/api/cli/device/register',
+  );
+  assert.match(message, /^fetch failed \(self-signed certificate/);
+  assert.match(message, /DEPTH_ZERO_SELF_SIGNED_CERT\)/);
+});
+
+test('login failure message surfaces a cause with no code', () => {
+  const error = new TypeError('fetch failed', {
+    cause: new Error('proxy closed the connection during CONNECT'),
+  });
+  const message = describeNetworkError(
+    error,
+    'https://platform.subconscious.dev/api/cli/device/register',
+  );
+  assert.equal(
+    message,
+    'fetch failed (proxy closed the connection during CONNECT)',
+  );
+});
+
 // ── Proxy selection (resolveProxyForUrl) ────────────────────────────────────
 
 test('proxy selection honors https_proxy and HTTPS_PROXY for https URLs', () => {

@@ -148,6 +148,32 @@
       "command": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" D1",
       "must_fail_before": true,
       "source": "ticket"
+    },
+    {
+      "id": "A8",
+      "ears": "WHEN a login failure's cause chain carries an error outside the recognized network codes (for example a TLS certificate failure) or a cause with no code THE system SHALL append that cause's message and code (when present) to the failure line instead of printing only the collapsed top-level message.",
+      "kind": "behavior",
+      "example": {
+        "given": "review finding R1 (revise round, 2026-12-08): a self-signed https platform fails registration with a cause outside the whitelist (measured shape: fetch failed with cause self-signed certificate, code DEPTH_ZERO_SELF_SIGNED_CERT); unit tests feed the formatter unrecognized-code and code-less causes",
+        "expect": "at least 2 tests matching '^login failure message surfaces a cause with' pass; each cause's message and code appear appended, never replacing the top-level message"
+      },
+      "check": "unit",
+      "command": "node --test --test-reporter=tap --test-name-pattern='^login failure message surfaces a cause with' test/auth-login.test.js | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",()=>{const ok=(s.match(/^ok \\d+ - .+$/gm)||[]).filter(l=>!/\\.js$/.test(l)).length;const bad=(s.match(/^not ok \\d+ /gm)||[]).length;console.log(\"pass=\"+ok+\" fail=\"+bad);process.exit(bad===0&&ok>=2?0:1)})'",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A9",
+      "ears": "WHEN a login attempt fails through a proxy URL that carries credentials THE failure messages SHALL identify the proxy by host and scheme only and SHALL NOT echo the credentials or the raw proxy variable value.",
+      "kind": "behavior",
+      "example": {
+        "given": "review finding R2 (revise round, 2026-12-08): HTTPS_PROXY with userinfo and a proxy rejecting CONNECT with 407; an unsupported socks5 value with userinfo; an unparseable proxy URL with userinfo",
+        "expect": "both tests matching '^proxy failure messages redact' pass: the 407 line names the proxy host and status, the configuration errors quote only the scheme, and no credential appears in the output; on the pinned base the command fails with zero matching tests (no proxy code or tests exist there), so this is a redaction control for the candidate, not a regression claim"
+      },
+      "check": "e2e",
+      "command": "node --test --test-reporter=tap --test-name-pattern='^proxy failure messages redact' test/auth-login.test.js | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",()=>{const ok=(s.match(/^ok \\d+ - .+$/gm)||[]).filter(l=>!/\\.js$/.test(l)).length;const bad=(s.match(/^not ok \\d+ /gm)||[]).length;console.log(\"pass=\"+ok+\" fail=\"+bad);process.exit(bad===0&&ok>=2?0:1)})'",
+      "must_fail_before": false,
+      "source": "author"
     }
   ],
   "slices": [
@@ -195,6 +221,31 @@
         "README.md"
       ],
       "check": "node \"$TF_CHECK_DIR/tes48_probe.mjs\" all"
+    },
+    {
+      "id": "S4",
+      "does": "Surface login failure causes outside the recognized network-code list (review R1): collect unrecognized-code and code-less cause entries, appended after the top-level message with network-code causes first; an abort/timeout with its own cause still names the target. Adds contract assertions A8 and A9.",
+      "assertions": [
+        "A8"
+      ],
+      "files": [
+        ".factory/contract.yaml",
+        "bin/net.js",
+        "test/auth-login.test.js"
+      ],
+      "check": "node --test --test-reporter=tap --test-name-pattern='^login failure message surfaces a cause with' test/auth-login.test.js | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",()=>{const ok=(s.match(/^ok \\d+ - .+$/gm)||[]).filter(l=>!/\\.js$/.test(l)).length;const bad=(s.match(/^not ok \\d+ /gm)||[]).length;console.log(\"pass=\"+ok+\" fail=\"+bad);process.exit(bad===0&&ok>=2?0:1)})'"
+    },
+    {
+      "id": "S5",
+      "does": "Redact proxy credentials from login failure messages (review R2): CONNECT failures print the proxy host without userinfo, invalid and unsupported proxy values quote only the scheme, and the abort/timeout annotation uses the host form.",
+      "assertions": [
+        "A9"
+      ],
+      "files": [
+        "bin/net.js",
+        "test/auth-login.test.js"
+      ],
+      "check": "node --test --test-reporter=tap --test-name-pattern='^proxy failure messages redact' test/auth-login.test.js | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",()=>{const ok=(s.match(/^ok \\d+ - .+$/gm)||[]).filter(l=>!/\\.js$/.test(l)).length;const bad=(s.match(/^not ok \\d+ /gm)||[]).length;console.log(\"pass=\"+ok+\" fail=\"+bad);process.exit(bad===0&&ok>=2?0:1)})'"
     }
   ],
   "open_decisions": [

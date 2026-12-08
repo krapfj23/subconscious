@@ -55,54 +55,122 @@ function renderNetworkCause(error, url) {
   return message;
 }
 
-function collectNetworkCauses(error, url, causes, seen, depth) {
+// A cause outside the recognized network codes still carries information the
+// user needs (TLS failures, unexpected socket errors): render its message
+// and, when it has one, its code.
+function renderOtherCause(error) {
+  const message = String(error?.message ?? '');
+  if (message === '') return null;
+  const code = typeof error.code === 'string' ? error.code : '';
+  if (code !== '' && !message.includes(code)) return `${message} (${code})`;
+  return message;
+}
+
+// A cause is worth surfacing when it names a code or says something the
+// top-level message does not already say.
+function isOtherCause(error, topMessage) {
+  return (
+    typeof error.message === 'string' &&
+    error.message !== '' &&
+    ((typeof error.code === 'string' && error.code !== '') ||
+      error.message !== topMessage)
+  );
+}
+
+function collectNetworkCauses(
+  error,
+  url,
+  causes,
+  others,
+  seen,
+  depth,
+  topMessage,
+) {
   if (
     !isObject(error) ||
     depth > MAX_DEPTH ||
     seen.has(error) ||
-    causes.length >= MAX_CAUSES
+    causes.length + others.length >= MAX_CAUSES
   ) {
     return;
   }
   seen.add(error);
   if (Array.isArray(error.errors) && error.errors.length > 0) {
     for (const child of error.errors) {
-      collectNetworkCauses(child, url, causes, seen, depth + 1);
+      collectNetworkCauses(
+        child,
+        url,
+        causes,
+        others,
+        seen,
+        depth + 1,
+        topMessage,
+      );
     }
   } else if (isNetworkError(error)) {
     const rendered = renderNetworkCause(error, url);
     if (!causes.includes(rendered)) causes.push(rendered);
+  } else if (depth > 0 && isOtherCause(error, topMessage)) {
+    const rendered = renderOtherCause(error);
+    if (
+      rendered !== null &&
+      !causes.includes(rendered) &&
+      !others.includes(rendered)
+    ) {
+      others.push(rendered);
+    }
   }
-  collectNetworkCauses(error.cause, url, causes, seen, depth + 1);
+  collectNetworkCauses(
+    error.cause,
+    url,
+    causes,
+    others,
+    seen,
+    depth + 1,
+    topMessage,
+  );
 }
 
 /**
- * Message for a login failure. Every underlying network cause is listed
- * with its code and host; an AggregateError's per-address errors are all
- * reported. Errors that carry no network cause — expired codes, platform
+ * Message for a login failure. Every underlying network cause is listed with
+ * its code and host, and an AggregateError's per-address errors are all
+ * reported; a cause outside the recognized network codes (a TLS failure, an
+ * unexpected socket error) is appended with its message and code instead of
+ * being dropped. Errors that carry no cause — expired codes, platform
  * responses, the 5-minute poll timeout — come back unchanged, and an
- * abort/timeout without a cause gains the host it was connecting to.
+ * abort/timeout always names the host it was connecting to.
  */
 export function describeNetworkError(error, url) {
   if (!isObject(error)) return error == null ? '' : String(error);
   const causes = [];
-  collectNetworkCauses(error, url, causes, new Set(), 0);
-  if (causes.length === 0) {
-    if ((error.name === 'TimeoutError' || error.name === 'AbortError') && url) {
-      const host = urlHost(url);
-      if (host && !String(error.message).includes(host)) {
-        return `${error.message} (connecting to ${url})`;
+  const others = [];
+  collectNetworkCauses(
+    error,
+    url,
+    causes,
+    others,
+    new Set(),
+    0,
+    String(error.message ?? ''),
+  );
+  if ((error.name === 'TimeoutError' || error.name === 'AbortError') && url) {
+    const host = urlHost(url);
+    if (host && !String(error.message).includes(host)) {
+      const rendered = `connecting to ${url}`;
+      if (!causes.includes(rendered) && !others.includes(rendered)) {
+        others.push(rendered);
       }
     }
-    return error.message;
   }
+  const entries = [...causes, ...others];
+  if (entries.length === 0) return error.message;
   if (
     isNetworkError(error) &&
     !(Array.isArray(error.errors) && error.errors.length > 0)
   ) {
-    return causes.join('; ');
+    return entries.join('; ');
   }
-  return `${error.message} (${causes.join('; ')})`;
+  return `${error.message} (${entries.join('; ')})`;
 }
 
 // ── Proxy support (HTTP(S)_PROXY / NO_PROXY) ────────────────────────────────
