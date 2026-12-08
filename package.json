@@ -13,6 +13,7 @@
     "test:tui": "go -C tui test ./...",
     "generate": "node scripts/generate-agents.js",
     "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
     "prepare": "node scripts/install-git-hooks.js",
     "prepack": "npm run build:tui",
     "prepublishOnly": "node scripts/require-publish-script.js"
@@ -55,6 +56,8 @@
     "@biomejs/biome": "^2.6.10",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
-    "simple-git-hooks": "^2.14.0"
+    "@types/node": "^22.20.7",
+    "simple-git-hooks": "^2.14.0",
+    "typescript": "^7.0.2"
   }
 }

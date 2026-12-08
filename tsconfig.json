@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": [
+    "bin/runbook/opencode/subconscious-compaction.ts",
+    "bin/runbook/pi/subconscious-compaction.ts",
+    "bin/windows/pi-compaction.ts",
+    "types/**/*.d.ts"
+  ]
+}
