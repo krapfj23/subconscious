@@ -499,6 +499,8 @@ passed through the same way and override Subconscious-injected defaults.
 
 If a window does not open, open the login URL printed in the terminal. That URL includes your code. You can also open the printed `/cli/device` link and type the code. To skip the browser, copy an API key from the dashboard and run `subc update-key`.
 
+`subc login` honors the standard proxy environment variables: `HTTPS_PROXY`/`https_proxy` for the login requests, falling back to `HTTP_PROXY`/`http_proxy`, with `NO_PROXY`/`no_proxy` host exemptions. If your machine cannot reach the platform, copy an API key from the dashboard instead — `subc update-key` works without network access.
+
 ```bash
 subc login
 subc update-key sk-new-key-...
