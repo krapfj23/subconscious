@@ -33,13 +33,13 @@ test('profile sections stay in sync with every registered CLI agent', () => {
 });
 
 test('agent actions support per-agent install, status, and leftover uninstall', () => {
-  const cursor = agents.resolveAgent('cursor');
+  const copilot = agents.resolveAgent('copilot');
   const pi = agents.resolveAgent('pi');
   const claude = agents.resolveAgent('claude');
   const codex = agents.resolveAgent('codex');
 
-  const cursorInstall = agents.parseAgentAction(cursor, ['install']);
-  assert.equal(cursorInstall.action, 'install');
+  const copilotInstall = agents.parseAgentAction(copilot, ['install']);
+  assert.equal(copilotInstall.action, 'install');
 
   const piUninstall = agents.parseAgentAction(pi, ['uninstall']);
   assert.equal(piUninstall.action, 'uninstall');

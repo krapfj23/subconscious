@@ -20,8 +20,8 @@ func TestActionArgsPreserveProfileAndModel(t *testing.T) {
 }
 
 func TestActionArgsDoNotSendModelToSetupAgent(t *testing.T) {
-	item := menuItem{Command: "cursor", Kind: itemAgent, Launch: false}
-	want := []string{"-p", "default", "cursor"}
+	item := menuItem{Command: "copilot", Kind: itemAgent, Launch: false}
+	want := []string{"-p", "default", "copilot"}
 	if got := actionArgs(item, "default", "subconscious/glm-5.3-marathon", ""); !reflect.DeepEqual(got, want) {
 		t.Fatalf("actionArgs() = %#v, want %#v", got, want)
 	}
