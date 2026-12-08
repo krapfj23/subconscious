@@ -156,7 +156,7 @@ export function describeNetworkError(error, url) {
   if ((error.name === 'TimeoutError' || error.name === 'AbortError') && url) {
     const host = urlHost(url);
     if (host && !String(error.message).includes(host)) {
-      const rendered = `connecting to ${url}`;
+      const rendered = `connecting to ${host}`;
       if (!causes.includes(rendered) && !others.includes(rendered)) {
         others.push(rendered);
       }
@@ -246,10 +246,15 @@ export function resolveProxyForUrl(requestUrl, env = process.env) {
   try {
     proxyUrl = new URL(value);
   } catch {
-    throw new Error(`invalid proxy URL: ${raw}`);
+    // Never echo the raw value: it may carry credentials. Quote at most the
+    // scheme token that precedes the first colon.
+    const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*:)/.exec(raw)?.[1] ?? '';
+    throw new Error(
+      scheme ? `invalid proxy URL (${scheme})` : 'invalid proxy URL',
+    );
   }
   if (proxyUrl.protocol !== 'http:' && proxyUrl.protocol !== 'https:') {
-    throw new Error(`unsupported proxy scheme: ${raw}`);
+    throw new Error(`unsupported proxy scheme: ${proxyUrl.protocol}`);
   }
   return proxyUrl;
 }
@@ -340,7 +345,8 @@ function requestTunnel(socket, proxyUrl, host, port, signal) {
       if (Number(status[1]) < 200 || Number(status[1]) > 299) {
         fail(
           new Error(
-            `proxy CONNECT failed: ${statusLine} (via ${proxyUrl.href})`,
+            // The proxy URL may carry credentials; identify it by host only.
+            `proxy CONNECT failed: ${statusLine} (via ${proxyUrl.host})`,
           ),
         );
         return;

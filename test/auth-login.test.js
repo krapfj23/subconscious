@@ -213,7 +213,20 @@ test('login failure message adds the platform host when the cause has none', () 
     timeout,
     'http://127.0.0.1:59999/api/cli/device/token',
   );
-  assert.match(message, /\(connecting to http:\/\/127\.0\.0\.1:59999/);
+  assert.match(message, /\(connecting to 127\.0\.0\.1:59999\)$/);
+});
+
+test('login failure message still names the host when an abort carries a cause', () => {
+  const timeout = new Error('The operation was aborted due to timeout', {
+    cause: new Error('socket closed mid-response'),
+  });
+  timeout.name = 'TimeoutError';
+  const message = describeNetworkError(
+    timeout,
+    'http://127.0.0.1:59999/api/cli/device/token',
+  );
+  assert.match(message, /socket closed mid-response/);
+  assert.match(message, /connecting to 127\.0\.0\.1:59999\)$/);
 });
 
 test('login failure message keeps a top-level network error readable', () => {
@@ -475,6 +488,88 @@ test('login bypasses a dead proxy for a host exempted by NO_PROXY', async () => 
     assert.equal(config.subconscious_api_key, 'sk-proxy-bypass-test-key');
   } finally {
     closeServer(server);
+    await fs.rm(cfg, { recursive: true, force: true });
+  }
+});
+
+test('proxy failure messages redact credentials from a CONNECT rejection', async () => {
+  const proxy = http.createServer();
+  proxy.on('connect', (req, socket) => {
+    socket.write('HTTP/1.1 407 Proxy Authentication Required\r\n\r\n');
+    socket.destroy();
+  });
+  const proxyPort = await listen(proxy);
+  const cfg = await tmpConfigDir();
+  const platformPort = 9; // nothing listens; only the CONNECT rejection is hit
+  const credentialed = `http://tes48-proxy-user:tes48-proxy-pass@127.0.0.1:${proxyPort}`;
+  try {
+    const res = await runCli([cliEntry, 'login'], {
+      env: childEnv({
+        SUBC_CONFIG_DIR: cfg,
+        SUBCONSCIOUS_URL: `https://127.0.0.1:${platformPort}`,
+        HTTPS_PROXY: credentialed,
+        https_proxy: credentialed,
+      }),
+    });
+    assert.equal(res.timedOut, false, `login child timed out: ${res.text}`);
+    assert.equal(res.code, 1, `login should fail: ${res.text}`);
+    assert.match(
+      res.err,
+      /proxy CONNECT failed: HTTP\/1\.1 407 Proxy Authentication Required \(via 127\.0\.0\.1:\d+\)/,
+    );
+    assert.ok(
+      !res.text.includes('tes48-proxy-user'),
+      `stderr leaked: ${res.text}`,
+    );
+    assert.ok(
+      !res.text.includes('tes48-proxy-pass'),
+      `stderr leaked: ${res.text}`,
+    );
+  } finally {
+    closeServer(proxy);
+    await fs.rm(cfg, { recursive: true, force: true });
+  }
+});
+
+test('proxy failure messages redact credentials from proxy configuration errors', async () => {
+  const cfg = await tmpConfigDir();
+  try {
+    const unsupported = await runCli([cliEntry, 'login'], {
+      env: childEnv({
+        SUBC_CONFIG_DIR: cfg,
+        SUBCONSCIOUS_URL: 'https://platform.subconscious.dev',
+        HTTPS_PROXY:
+          'socks5://tes48-proxy-user:tes48-proxy-pass@127.0.0.1:1080',
+        https_proxy:
+          'socks5://tes48-proxy-user:tes48-proxy-pass@127.0.0.1:1080',
+      }),
+    });
+    assert.equal(
+      unsupported.timedOut,
+      false,
+      `child timed out: ${unsupported.text}`,
+    );
+    assert.match(unsupported.err, /unsupported proxy scheme: socks5:/);
+    assert.ok(
+      !unsupported.text.includes('tes48-proxy-pass'),
+      `stderr leaked: ${unsupported.text}`,
+    );
+
+    const invalid = await runCli([cliEntry, 'login'], {
+      env: childEnv({
+        SUBC_CONFIG_DIR: cfg,
+        SUBCONSCIOUS_URL: 'https://platform.subconscious.dev',
+        HTTPS_PROXY: 'http://tes48-proxy-user:tes48-proxy-pass@[::1',
+        https_proxy: 'http://tes48-proxy-user:tes48-proxy-pass@[::1',
+      }),
+    });
+    assert.equal(invalid.timedOut, false, `child timed out: ${invalid.text}`);
+    assert.match(invalid.err, /invalid proxy URL/);
+    assert.ok(
+      !invalid.text.includes('tes48-proxy-pass'),
+      `stderr leaked: ${invalid.text}`,
+    );
+  } finally {
     await fs.rm(cfg, { recursive: true, force: true });
   }
 });
