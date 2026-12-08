@@ -43,6 +43,7 @@ files_likely_touched:
   - test/headless.test.js
   - test/profiles.test.js
   - test/windows.test.js
+  - test/codex-runbook.test.js
   - tui/cmd/subc-tui/main_test.go
 assertions:
   - id: A1
