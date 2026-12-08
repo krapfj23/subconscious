@@ -74,6 +74,7 @@ test('Claude launch picker stays inside SUBCONSCIOUS_MODELS', async () => {
       '  "$ANTHROPIC_DEFAULT_SONNET_MODEL" \\',
       '  "$ANTHROPIC_DEFAULT_HAIKU_MODEL" \\',
       '  "$ANTHROPIC_DEFAULT_FABLE_MODEL" \\',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: expected shell text with a literal parameter expansion.
       '  "${ANTHROPIC_CUSTOM_MODEL_OPTION:-}" \\',
       '  "$settings"',
       '',

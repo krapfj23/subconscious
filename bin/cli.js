@@ -54,7 +54,10 @@ function isHelpArg(arg) {
 
 function printHelp() {
   const agents = agentList()
-    .map(({ name, alias, action }) => `    ${c.cyan}${alias.padEnd(13)}${c.reset}${c.dim}${action} ${name}${c.reset}`)
+    .map(
+      ({ name, alias, action }) =>
+        `    ${c.cyan}${alias.padEnd(13)}${c.reset}${c.dim}${action} ${name}${c.reset}`,
+    )
     .join('\n');
 
   console.log(`${renderBanner()}

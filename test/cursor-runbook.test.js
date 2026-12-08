@@ -70,10 +70,7 @@ function runHook(payload) {
 
 test('Cursor manifest registers both correlation lifecycle hooks', async () => {
   const manifest = JSON.parse(await fs.readFile(hooksPath, 'utf8'));
-  assert.deepEqual(Object.keys(manifest.hooks).sort(), [
-    'beforeSubmitPrompt',
-    'preCompact',
-  ]);
+  assert.deepEqual(Object.keys(manifest.hooks).sort(), ['beforeSubmitPrompt', 'preCompact']);
   assert.equal(manifest.hooks.beforeSubmitPrompt[0].command, 'HOOK_SH_PATH');
   assert.equal(manifest.hooks.preCompact[0].command, 'HOOK_SH_PATH');
 });

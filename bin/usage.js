@@ -119,8 +119,7 @@ export function formatUsageDisplay(data) {
           `  ${c.dim}Today's credit usage could not be read just now. Your plan and access are unaffected, and the figure returns on its own.${c.reset}`,
         );
       } else {
-        const label =
-          described.kind === 'credit' ? 'of daily credit used' : 'of daily tokens used';
+        const label = described.kind === 'credit' ? 'of daily credit used' : 'of daily tokens used';
         lines.push(
           `  ${renderProgressBar(described.percent)}  ${formatAllowancePercent(described.percent)} ${label}`,
         );
@@ -135,9 +134,7 @@ export function formatUsageDisplay(data) {
   }
 
   lines.push('');
-  lines.push(
-    `  ${c.dim}Credits${c.reset}         ${formatCurrency(credits.balanceDollars ?? 0)}`,
-  );
+  lines.push(`  ${c.dim}Credits${c.reset}         ${formatCurrency(credits.balanceDollars ?? 0)}`);
   if (billingMode === 'subscription' || billingMode === 'comp' || allowance) {
     const overage = Number(credits.overageThisPeriodDollars) || 0;
     const overageColor = overage > 0 ? c.yellow : c.reset;
@@ -149,15 +146,10 @@ export function formatUsageDisplay(data) {
   if (models.length > 0) {
     lines.push('');
     lines.push(`  ${c.dim}Models today${c.reset}`);
-    const slugWidth = Math.max(
-      12,
-      ...models.map((model) => shortModelSlug(model.slug).length),
-    );
+    const slugWidth = Math.max(12, ...models.map((model) => shortModelSlug(model.slug).length));
     for (const model of models) {
       const label = shortModelSlug(model.slug).padEnd(slugWidth);
-      lines.push(
-        `    ${label}  ${formatTokens(model.consumedToday ?? 0)}`,
-      );
+      lines.push(`    ${label}  ${formatTokens(model.consumedToday ?? 0)}`);
     }
   }
 

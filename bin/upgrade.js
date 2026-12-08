@@ -35,8 +35,12 @@ export async function currentCliVersion() {
 }
 
 export function compareVersions(a, b) {
-  const pa = String(a).split('.').map((part) => Number.parseInt(part, 10) || 0);
-  const pb = String(b).split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const pa = String(a)
+    .split('.')
+    .map((part) => Number.parseInt(part, 10) || 0);
+  const pb = String(b)
+    .split('.')
+    .map((part) => Number.parseInt(part, 10) || 0);
   const n = Math.max(pa.length, pb.length);
   for (let i = 0; i < n; i++) {
     const da = pa[i] || 0;
@@ -61,9 +65,7 @@ export async function fetchLatestVersion(fetchImpl = fetch) {
 
 export function printLoginUpgradeWarning() {
   console.error();
-  console.error(
-    `  ${c.yellow}Upgrade to version ${MIN_LOGIN_VERSION} to login.${c.reset}`,
-  );
+  console.error(`  ${c.yellow}Upgrade to version ${MIN_LOGIN_VERSION} to login.${c.reset}`);
   console.error(`  This login URL is no longer available (404).`);
   console.error();
   console.error(`  Run ${c.cyan}subc upgrade --latest${c.reset}`);
@@ -84,7 +86,10 @@ function askYesNo(question) {
 function runInstall(command) {
   if (process.platform === 'win32') {
     const target = detectInstallTarget();
-    return runWindows(target.command, target.args).then(code => code === 0, () => false);
+    return runWindows(target.command, target.args).then(
+      (code) => code === 0,
+      () => false,
+    );
   }
   return new Promise((resolve) => {
     const child = spawn(command, { shell: true, stdio: 'inherit' });
@@ -117,7 +122,9 @@ export async function installLatest(options = {}) {
       `\n  Upgrading ${c.cyan}${PACKAGE_NAME}${c.reset} ${c.dim}${current}${c.reset} → ${c.cyan}${latest}${c.reset}`,
     );
   } else {
-    console.log(`\n  Upgrading ${c.cyan}${PACKAGE_NAME}${c.reset} ${c.dim}${current}${c.reset} → latest`);
+    console.log(
+      `\n  Upgrading ${c.cyan}${PACKAGE_NAME}${c.reset} ${c.dim}${current}${c.reset} → latest`,
+    );
   }
   console.log(`  ${c.dim}Running${c.reset} ${c.cyan}${command}${c.reset}\n`);
 
@@ -148,7 +155,9 @@ export async function installLatest(options = {}) {
     }
   }
 
-  console.log(`\n  ${c.green}${c.bold}✓ Upgraded.${c.reset} Re-run ${c.cyan}subc login${c.reset} if you were signing in.\n`);
+  console.log(
+    `\n  ${c.green}${c.bold}✓ Upgraded.${c.reset} Re-run ${c.cyan}subc login${c.reset} if you were signing in.\n`,
+  );
   return true;
 }
 
@@ -160,9 +169,7 @@ export async function upgradeCommand(argv = [], options = {}) {
 
   if (!latest) {
     if (!interactive) {
-      console.error(
-        `\n  ${c.yellow}Do you want to upgrade?${c.reset} requires a TTY.`,
-      );
+      console.error(`\n  ${c.yellow}Do you want to upgrade?${c.reset} requires a TTY.`);
       console.error(`  Run ${c.cyan}subc upgrade --latest${c.reset} instead.\n`);
       process.exitCode = 1;
       return;

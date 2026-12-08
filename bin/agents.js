@@ -27,7 +27,11 @@ import {
   resolvedModelSetting,
   resolvedProfileValues,
 } from './profiles.js';
-import { isLiveModelSource, PUBLIC_CATALOG_FALLBACK_MESSAGE, resolveModelCatalog } from './models.js';
+import {
+  isLiveModelSource,
+  PUBLIC_CATALOG_FALLBACK_MESSAGE,
+  resolveModelCatalog,
+} from './models.js';
 import { compareVersions } from './update-check.js';
 
 export const MIN_CLAUDE_CODE_VERSION = '2.1.242';
@@ -47,9 +51,7 @@ const registry = JSON.parse(
 );
 const DEFAULTS = registry.defaults;
 const PACKAGED_MODELS =
-  Array.isArray(DEFAULTS.models) && DEFAULTS.models.length
-    ? DEFAULTS.models
-    : [DEFAULTS.model];
+  Array.isArray(DEFAULTS.models) && DEFAULTS.models.length ? DEFAULTS.models : [DEFAULTS.model];
 const RUNBOOK_DIR = fileURLToPath(new URL('./runbook/', import.meta.url));
 
 // --- Token substitution — same rules as scripts/lib/registry.js.
@@ -103,7 +105,12 @@ const AGENTS = registry.agents
   .filter((agent) => agent.cli !== false)
   .map((agent) => {
     const { command, fallback } = resolveInstall(agent.install);
-    return { ...agent, bin: agent.binByPlatform?.[process.platform] || agent.bin, install: command, installFallback: fallback };
+    return {
+      ...agent,
+      bin: agent.binByPlatform?.[process.platform] || agent.bin,
+      install: command,
+      installFallback: fallback,
+    };
   });
 const BY_ALIAS = new Map();
 for (const agent of AGENTS) {
@@ -144,9 +151,7 @@ export function parseAgentAction(agent, argv = []) {
   const actions = agentSetupActions(agent);
 
   if (DROPPED_SETUP_HELPERS.has(first)) {
-    throw new Error(
-      `${agent.name} no longer supports '${first}'. Launch with subc ${command}.`,
-    );
+    throw new Error(`${agent.name} no longer supports '${first}'. Launch with subc ${command}.`);
   }
 
   if (SETUP_ACTIONS.has(first)) {
@@ -155,13 +160,9 @@ export function parseAgentAction(agent, argv = []) {
         const uninstallHint = actions.includes('uninstall')
           ? ` To remove leftover files: subc ${command} uninstall.`
           : '';
-        throw new Error(
-          `${agent.name} is launch-only. Run subc ${command}.${uninstallHint}`,
-        );
+        throw new Error(`${agent.name} is launch-only. Run subc ${command}.${uninstallHint}`);
       }
-      throw new Error(
-        `${agent.name} does not support '${first}'. Try subc ${command} help.`,
-      );
+      throw new Error(`${agent.name} does not support '${first}'. Try subc ${command} help.`);
     }
     return { action: first, args: argv };
   }
@@ -180,7 +181,12 @@ const AGENT_HELP = {
       'Launches the native Subconscious coding agent with the selected profile gateway, credential, and model.',
     options: [
       ['help', 'Show this help'],
-      ['install', process.platform === 'win32' ? 'Install a verified Windows release, when published upstream' : 'Install the latest precompiled Linux or macOS release'],
+      [
+        'install',
+        process.platform === 'win32'
+          ? 'Install a verified Windows release, when published upstream'
+          : 'Install the latest precompiled Linux or macOS release',
+      ],
       ['--model MODEL', 'Override the profile model for this launch'],
       ['ARGS...', 'Pass arguments directly to Marathon'],
     ],
@@ -289,10 +295,7 @@ function displayProfileValue(setting, value, values) {
     if (value) return '(set)';
     return setting.key !== 'API_KEY' && values.API_KEY ? '(shared key)' : '(not set)';
   }
-  if (
-    !value &&
-    (setting.key === 'MODEL' || setting.key === 'CLAUDE_CODE_SUBAGENT_MODEL')
-  ) {
+  if (!value && (setting.key === 'MODEL' || setting.key === 'CLAUDE_CODE_SUBAGENT_MODEL')) {
     return 'UNSET';
   }
   return value || '(auto)';
@@ -319,7 +322,9 @@ export function printAgentHelp(agent, profile) {
     }
     console.log();
   }
-  console.log(`  ${c.bold}Profile settings${c.reset} ${c.dim}(${profile?.name || 'default'})${c.reset}`);
+  console.log(
+    `  ${c.bold}Profile settings${c.reset} ${c.dim}(${profile?.name || 'default'})${c.reset}`,
+  );
   for (const setting of settings) {
     const value = displayProfileValue(setting, values[setting.key], values);
     console.log(`    ${c.cyan}${setting.key.padEnd(settingWidth)}${c.reset}  ${value}`);
@@ -327,9 +332,7 @@ export function printAgentHelp(agent, profile) {
   }
   const command = agentCommandName(agent);
   const profileFlag = profile?.name || 'default';
-  console.log(
-    `\n  Edit the env file with ${c.cyan}subc -p ${profileFlag} config edit${c.reset}.`,
-  );
+  console.log(`\n  Edit the env file with ${c.cyan}subc -p ${profileFlag} config edit${c.reset}.`);
   const actions = agentSetupActions(agent);
   if (actions.includes('install')) {
     const installDescription = agent.runbook?.binaryInstallScript
@@ -338,9 +341,7 @@ export function printAgentHelp(agent, profile) {
     console.log(`  ${installDescription} ${c.cyan}subc ${command} install${c.reset}.`);
   }
   if (actions.includes('uninstall')) {
-    console.log(
-      `  Remove it with ${c.cyan}subc ${command} uninstall${c.reset}.`,
-    );
+    console.log(`  Remove it with ${c.cyan}subc ${command} uninstall${c.reset}.`);
   }
   console.log();
 }
@@ -444,11 +445,7 @@ function candidateBinDirs() {
 }
 
 /** Resolve an agent-managed binary directory declared by the registry. */
-export function preferredBinDirsForAgent(
-  agent,
-  environment = process.env,
-  home = os.homedir(),
-) {
+export function preferredBinDirsForAgent(agent, environment = process.env, home = os.homedir()) {
   const envName = agent.runbook?.installDirEnv;
   const configured = envName ? environment[envName]?.trim() : '';
   if (configured) return [path.resolve(configured)];
@@ -491,24 +488,15 @@ async function resolveBinPath(bin, preferredDirs = []) {
  * Build a PATH string with `extraDirs` prepended (deduped against PATH).
  * Returns the augmented PATH value for use in a child env.
  */
-export function augmentPath(
-  extraDirs,
-  preferredDir,
-  currentPath = process.env.PATH || '',
-) {
+export function augmentPath(extraDirs, preferredDir, currentPath = process.env.PATH || '') {
   const current = currentPath.split(path.delimiter).filter(Boolean);
   const seen = new Set(current);
   const prepend = extraDirs.filter(
     (dir, index) =>
-      dir &&
-      dir !== preferredDir &&
-      !seen.has(dir) &&
-      extraDirs.indexOf(dir) === index,
+      dir && dir !== preferredDir && !seen.has(dir) && extraDirs.indexOf(dir) === index,
   );
   const remaining = current.filter((dir) => dir !== preferredDir);
-  return [...(preferredDir ? [preferredDir] : []), ...prepend, ...remaining].join(
-    path.delimiter,
-  );
+  return [...(preferredDir ? [preferredDir] : []), ...prepend, ...remaining].join(path.delimiter);
 }
 
 /** Ask a yes/no question on the TTY. Empty answer counts as yes. */
@@ -578,7 +566,9 @@ async function ensureInstalled(agent) {
     console.error(
       `\n  ${c.red}${agent.name} isn't installed${c.reset} ${c.dim}(\`${agent.bin}\` not found on PATH).${c.reset}`,
     );
-    console.error(`  Install ${agent.name} separately, then re-run ${c.cyan}subc ${agent.command || agent.id}${c.reset}.\n`);
+    console.error(
+      `  Install ${agent.name} separately, then re-run ${c.cyan}subc ${agent.command || agent.id}${c.reset}.\n`,
+    );
     process.exit(127);
   }
 
@@ -651,10 +641,7 @@ export function readClaudeVersion(bin, binDir, options = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        PATH: augmentPath(
-          [binDir, ...candidateBinDirs()].filter(Boolean),
-          binDir,
-        ),
+        PATH: augmentPath([binDir, ...candidateBinDirs()].filter(Boolean), binDir),
       },
       timeout: options.timeoutMs ?? 3000,
     });
@@ -711,7 +698,9 @@ function spawnRunbook(agent, args, env, relativeScript) {
     child.on('error', (error) => {
       if (error.code === 'ENOENT') {
         reject(
-          new Error('These coding-agent integrations require `bash`, but it was not found on PATH.'),
+          new Error(
+            'These coding-agent integrations require `bash`, but it was not found on PATH.',
+          ),
         );
         return;
       }
@@ -880,14 +869,7 @@ function applyClaudePickerCatalog(env, picker, models) {
   return env;
 }
 
-export function runbookEnv(
-  apiKey,
-  model,
-  binDir,
-  profile,
-  agent,
-  models = PACKAGED_MODELS,
-) {
+export function runbookEnv(apiKey, model, binDir, profile, agent, models = PACKAGED_MODELS) {
   const ctx = buildContext(apiKey, model, profile);
   const extraDirs = [binDir, ...candidateBinDirs()].filter(Boolean);
   const specificApiKey = agentApiKeySetting(agent)?.key;
@@ -951,11 +933,16 @@ export function selectLaunchModel(requestedModel, modelSource, catalog) {
 
 async function runRunbookSetup(agent, argv, profile, relativeScript = agent.runbook.script) {
   if (isSetupWithoutAuth(argv) || agent.runbook?.setupNeedsAuth === false) {
-    return spawnRunbook(agent, argv, {
-      ...(profile?.values || {}),
-      ...process.env,
-      SUBC_ENV_FILE: os.devNull,
-    }, relativeScript);
+    return spawnRunbook(
+      agent,
+      argv,
+      {
+        ...(profile?.values || {}),
+        ...process.env,
+        SUBC_ENV_FILE: os.devNull,
+      },
+      relativeScript,
+    );
   }
 
   const { model: requestedModel, modelSource, rest } = extractModel(argv, profile);
@@ -984,7 +971,9 @@ async function runRunbookSetup(agent, argv, profile, relativeScript = agent.runb
   if (code !== 0 || !installed) return code;
 
   if (agent.id === 'pi') {
-    console.log(`\n  ${c.dim}Start a fresh session with ${c.reset}${c.cyan}subc pi${c.reset}${c.dim}.${c.reset}\n`);
+    console.log(
+      `\n  ${c.dim}Start a fresh session with ${c.reset}${c.cyan}subc pi${c.reset}${c.dim}.${c.reset}\n`,
+    );
   }
   return code;
 }
@@ -1002,9 +991,16 @@ export async function runAgent(agent, argv, options = {}) {
 
   if (process.platform === 'win32') {
     return runWindowsAgent(agent, argv, {
-      profile, parseAgentAction, extractModel, requireApiKey,
-      resolvedModelsForLaunch, selectLaunchModel, runbookEnv,
-      minimumClaudeVersion: MIN_CLAUDE_CODE_VERSION, parseClaudeVersion, claudeVersionNeedsUpgrade,
+      profile,
+      parseAgentAction,
+      extractModel,
+      requireApiKey,
+      resolvedModelsForLaunch,
+      selectLaunchModel,
+      runbookEnv,
+      minimumClaudeVersion: MIN_CLAUDE_CODE_VERSION,
+      parseClaudeVersion,
+      claudeVersionNeedsUpgrade,
     });
   }
 
@@ -1015,12 +1011,7 @@ export async function runAgent(agent, argv, options = {}) {
     }
     const setupArgs =
       parsed.args[0] === parsed.action ? parsed.args : [parsed.action, ...parsed.args];
-    const code = await runRunbookSetup(
-      agent,
-      setupArgs,
-      profile,
-      agent.runbook.setupScript,
-    );
+    const code = await runRunbookSetup(agent, setupArgs, profile, agent.runbook.setupScript);
     if (code === 0) {
       const message =
         parsed.action === 'status'
@@ -1083,9 +1074,7 @@ export async function runAgent(agent, argv, options = {}) {
 
   child.on('error', (err) => {
     if (err.code === 'ENOENT') {
-      console.error(
-        `\n  ${c.red}Could not launch \`${bin}\`.${c.reset} Install it with:\n`,
-      );
+      console.error(`\n  ${c.red}Could not launch \`${bin}\`.${c.reset} Install it with:\n`);
       printInstallCommands(agent);
       process.exit(127);
     }

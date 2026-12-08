@@ -43,7 +43,7 @@ test('renderUpdateNotice keeps the selectable options outside the box', () => {
   assert.match(notice, /Subconscious CLI/);
   assert.match(notice, /Update available/);
   assert.match(notice, /▄██▄▄ ▄██▄ ▄▄██▄/);
-  assert.match(notice, /4\.0\.0  →  4\.1\.0/);
+  assert.match(notice, /4\.0\.0 {2}→ {2}4\.1\.0/);
   assert.doesNotMatch(notice, /Update\s+\|\n.*Skip/);
 
   const options = renderUpdateOptions(0, { installedVersion: '4.0.0' });
@@ -68,8 +68,7 @@ test('detectInstallTarget updates the npm prefix that contains the running CLI',
         '/Users/me/.nvm/versions/node/v22',
         'subconscious-cli@latest',
       ],
-      display:
-        'npm install -g --prefix /Users/me/.nvm/versions/node/v22 subconscious-cli@latest',
+      display: 'npm install -g --prefix /Users/me/.nvm/versions/node/v22 subconscious-cli@latest',
       prefix: '/Users/me/.nvm/versions/node/v22',
     },
   );
@@ -96,8 +95,8 @@ test('showUpdateNotice prints on every newer-version check', async () => {
   await showUpdateNotice(options);
 
   assert.equal(output.length, 2);
-  assert.match(output[0], /4\.0\.0  →  4\.1\.0/);
-  assert.match(output[1], /4\.0\.0  →  4\.1\.0/);
+  assert.match(output[0], /4\.0\.0 {2}→ {2}4\.1\.0/);
+  assert.match(output[1], /4\.0\.0 {2}→ {2}4\.1\.0/);
 });
 
 test('showUpdateNotice installs after Update is selected', async () => {

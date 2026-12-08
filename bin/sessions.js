@@ -25,10 +25,13 @@ export const SESSION_HARNESSES = Object.freeze({
 });
 
 function cleanText(value) {
-  return String(value || '')
-    .replace(/\u0000/g, '')
-    .replace(/\r\n/g, '\n')
-    .trim();
+  return (
+    String(value || '')
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberate — strips NUL bytes from session names coming from arbitrary sources.
+      .replace(/\u0000/g, '')
+      .replace(/\r\n/g, '\n')
+      .trim()
+  );
 }
 
 function textFromContent(content) {
@@ -154,9 +157,7 @@ function sessionRecord(harness, id, values) {
   const descriptor = SESSION_HARNESSES[harness];
   if (!descriptor || !id) return null;
   const updatedMs =
-    typeof values.updated === 'number'
-      ? values.updated
-      : Date.parse(values.updated || '') || 0;
+    typeof values.updated === 'number' ? values.updated : Date.parse(values.updated || '') || 0;
   return {
     key: `${harness}:${id}`,
     id,
@@ -194,7 +195,8 @@ function codexMessages(records) {
   return records.flatMap((record) => {
     if (record.type !== 'event_msg') return [];
     const eventType = record.payload?.type;
-    const role = eventType === 'user_message' ? 'user' : eventType === 'agent_message' ? 'assistant' : '';
+    const role =
+      eventType === 'user_message' ? 'user' : eventType === 'agent_message' ? 'assistant' : '';
     const text = cleanText(record.payload?.message || record.payload?.last_agent_message);
     return role && text ? [{ role, text }] : [];
   });
@@ -232,7 +234,10 @@ async function parseFileSession(entry, harness) {
     const lastPrompt = [...records].reverse().find((record) => record.type === 'last-prompt');
     const assistant = records.find((record) => record.message?.role === 'assistant');
     return sessionRecord(harness, id, {
-      title: titleRecord?.aiTitle || messages.find((message) => message.role === 'user')?.text || lastPrompt?.lastPrompt,
+      title:
+        titleRecord?.aiTitle ||
+        messages.find((message) => message.role === 'user')?.text ||
+        lastPrompt?.lastPrompt,
       cwd: metadata.cwd,
       model: assistant?.message?.model,
       updated: entry.updated,
@@ -306,9 +311,7 @@ function sessionIdFromFile(file, harness) {
 async function sourceFilesById(root, harness) {
   const files = await walkJsonl(root);
   return new Map(
-    files
-      .map((file) => [sessionIdFromFile(file, harness), file])
-      .filter(([id]) => id),
+    files.map((file) => [sessionIdFromFile(file, harness), file]).filter(([id]) => id),
   );
 }
 
@@ -480,7 +483,10 @@ async function openCodeMessages(session, execute) {
 
 export async function readSessionMessages(session, options = {}) {
   if (session.harness === 'opencode') {
-    return openCodeMessages(session, options.execute || (process.platform === 'win32' ? spawnWindowsSync : spawnSync));
+    return openCodeMessages(
+      session,
+      options.execute || (process.platform === 'win32' ? spawnWindowsSync : spawnSync),
+    );
   }
   if (!session.sourcePath) return [];
   const records = parseLines(await readBounded(session.sourcePath));
@@ -547,7 +553,9 @@ export function nativeResumeArgs(session) {
 export function handoffLaunchArgs(targetHarness, prompt) {
   if (targetHarness === 'opencode') return ['--prompt', prompt];
   if (['claude', 'codex', 'pi'].includes(targetHarness)) return [prompt];
-  throw new Error(`${SESSION_HARNESSES[targetHarness]?.name || targetHarness} cannot start an interactive handoff yet.`);
+  throw new Error(
+    `${SESSION_HARNESSES[targetHarness]?.name || targetHarness} cannot start an interactive handoff yet.`,
+  );
 }
 
 function sessionByKey(sessions, key) {
@@ -589,7 +597,8 @@ export async function sessionsCommand(argv, options = {}) {
 
   const key = argv[1];
   let session = sessionByKey(sessions, key);
-  if (!session) throw new Error(`Session '${key}' was not found. Run subc sessions to refresh the list.`);
+  if (!session)
+    throw new Error(`Session '${key}' was not found. Run subc sessions to refresh the list.`);
   session = await hydrateSession(session);
   const harnessIndex = argv.indexOf('--harness');
   const requestedHarness = harnessIndex >= 0 ? argv[harnessIndex + 1] : session.harness;
@@ -602,17 +611,22 @@ export async function sessionsCommand(argv, options = {}) {
       const stat = await fs.stat(session.cwd);
       if (stat.isDirectory()) process.chdir(session.cwd);
     } catch {
-      console.error(`  ${c.yellow}The original directory is unavailable; resuming in ${process.cwd()}.${c.reset}\n`);
+      console.error(
+        `  ${c.yellow}The original directory is unavailable; resuming in ${process.cwd()}.${c.reset}\n`,
+      );
     }
   }
 
   const agent = resolveAgent(target.command);
   if (!agent) throw new Error(`${target.name} is not registered with this CLI.`);
   if (targetHarness === session.harness) {
-    console.log(`\n  ${c.dim}Resuming in ${c.reset}${c.bold}${session.harnessName}${c.reset}${c.dim}: ${session.title}${c.reset}\n`);
+    console.log(
+      `\n  ${c.dim}Resuming in ${c.reset}${c.bold}${session.harnessName}${c.reset}${c.dim}: ${session.title}${c.reset}\n`,
+    );
     return runAgent(agent, nativeResumeArgs(session), { profile: options.profile });
   }
-  if (!target.portable) throw new Error(`${target.name} cannot receive cross-harness sessions yet.`);
+  if (!target.portable)
+    throw new Error(`${target.name} cannot receive cross-harness sessions yet.`);
 
   const messages = await readSessionMessages(session, options);
   const prompt = buildHandoffPrompt(session, messages);

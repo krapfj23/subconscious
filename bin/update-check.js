@@ -13,9 +13,7 @@ const UPDATE_LOGO = LOGO_ART_SMALL_LINES;
 
 function shellQuote(value) {
   const text = String(value);
-  return /^[-/@A-Za-z0-9._:]+$/.test(text)
-    ? text
-    : `'${text.replaceAll("'", `'"'"'`)}'`;
+  return /^[-/@A-Za-z0-9._:]+$/.test(text) ? text : `'${text.replaceAll("'", `'"'"'`)}'`;
 }
 
 export function detectInstallTarget(
@@ -59,7 +57,13 @@ export function detectInstallTarget(
   return {
     command: 'npm',
     args,
-    display: ['npm', ...args].map(platform === 'win32' ? value => /^[-/@A-Za-z0-9._:]+$/.test(value) ? value : `"${value}"` : shellQuote).join(' '),
+    display: ['npm', ...args]
+      .map(
+        platform === 'win32'
+          ? (value) => (/^[-/@A-Za-z0-9._:]+$/.test(value) ? value : `"${value}"`)
+          : shellQuote,
+      )
+      .join(' '),
     prefix,
   };
 }
@@ -134,7 +138,9 @@ export async function fetchLatestVersion(options = {}) {
   try {
     const aborted = new Promise((_, reject) => {
       const fail = () => {
-        const error = new Error(signal?.aborted ? 'Update check was cancelled' : 'Update check timed out');
+        const error = new Error(
+          signal?.aborted ? 'Update check was cancelled' : 'Update check timed out',
+        );
         error.name = 'AbortError';
         reject(error);
       };
@@ -209,12 +215,8 @@ export function renderUpdateOptions(selectedIndex = 0, versions = {}) {
   return UPDATE_ACTIONS.map((label, index) => {
     const active = index === selectedIndex;
     const pointer = active ? `${c.orange}›${c.reset}` : ' ';
-    const activeStyle = colorEnabled
-      ? `${c.bgOrange}${c.black}`
-      : c.inverse;
-    const option = active
-      ? `${activeStyle}${c.bold} ${label} ${c.reset}`
-      : ` ${label} `;
+    const activeStyle = colorEnabled ? `${c.bgOrange}${c.black}` : c.inverse;
+    const option = active ? `${activeStyle}${c.bold} ${label} ${c.reset}` : ` ${label} `;
     const descriptionStyle = active ? c.orangeSoft : c.dim;
     return `  ${pointer} ${option}\n      ${descriptionStyle}${descriptions[index]}${c.reset}`;
   }).join('\n');
@@ -306,8 +308,7 @@ export async function installLatest(options = {}) {
 }
 
 export async function showUpdateNotice(options = {}) {
-  const disabled =
-    options.disabled ?? process.env.SUBC_DISABLE_UPDATE_CHECK?.trim() === '1';
+  const disabled = options.disabled ?? process.env.SUBC_DISABLE_UPDATE_CHECK?.trim() === '1';
   if (disabled) return null;
 
   try {
@@ -347,9 +348,7 @@ export async function showUpdateNotice(options = {}) {
       ((expectedVersion) => installLatest({ expectedVersion, target: installTarget }));
     const installed = await install(latestVersion);
     if (installed) {
-      write(
-        `\n  ${c.green}${c.bold}Update complete.${c.reset} Re-run your subc command.\n\n`,
-      );
+      write(`\n  ${c.green}${c.bold}Update complete.${c.reset} Re-run your subc command.\n\n`);
       return { installedVersion, latestVersion, action: 'updated' };
     }
 

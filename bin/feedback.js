@@ -89,18 +89,15 @@ export async function loadFeedbackImages(paths) {
 }
 
 export async function submitFeedback(apiKey, platformUrl, payload, fetchImpl = fetch) {
-  const res = await fetchImpl(
-    `${platformUrl.replace(/\/$/, '')}${FEEDBACK_API_PATH}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(payload.attachments?.length ? 30000 : 8000),
+  const res = await fetchImpl(`${platformUrl.replace(/\/$/, '')}${FEEDBACK_API_PATH}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
     },
-  );
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(payload.attachments?.length ? 30000 : 8000),
+  });
   return res;
 }
 
@@ -224,7 +221,8 @@ export async function feedbackCommand(argv = [], options = {}) {
   }
 
   const fromFlags = await loadFeedbackImages(parsed.images);
-  const fromPrompt = feedback.message && parsed.message ? [] : await promptForAttachments(fromFlags.length);
+  const fromPrompt =
+    feedback.message && parsed.message ? [] : await promptForAttachments(fromFlags.length);
   const platformUrl = getPlatformUrl(options.profile);
   const payload = buildFeedbackPayload({
     subject: feedback.subject,
@@ -239,7 +237,9 @@ export async function feedbackCommand(argv = [], options = {}) {
     if (res.status === 404) {
       console.error(`\n  ${c.yellow}This platform has no feedback endpoint (404).${c.reset}`);
       console.error(`  ${c.dim}Host: ${platformUrl}${c.reset}`);
-      console.error(`  ${c.dim}Point PLATFORM_URL at a platform that includes /api/cli/feedback.${c.reset}\n`);
+      console.error(
+        `  ${c.dim}Point PLATFORM_URL at a platform that includes /api/cli/feedback.${c.reset}\n`,
+      );
       process.exitCode = 1;
       return;
     }
@@ -253,7 +253,8 @@ export async function feedbackCommand(argv = [], options = {}) {
 
     if (!res.ok) {
       const detail = typeof data?.error === 'string' ? data.error : '';
-      const invalidKey = detail === 'Invalid or revoked API key' || detail === 'No API key provided';
+      const invalidKey =
+        detail === 'Invalid or revoked API key' || detail === 'No API key provided';
       console.log(`\n  ${c.red}✗ Couldn't send your message.${c.reset}`);
       if (invalidKey) {
         console.log(

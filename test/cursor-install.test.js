@@ -16,10 +16,9 @@ function runInstall(home) {
         GATEWAY_URL: 'https://gateway.example',
         API_KEY: 'test-cursor-key',
         MODEL: 'subconscious/glm-5.3-marathon',
-        SUBCONSCIOUS_MODELS: [
-          'subconscious/glm-5.3-marathon',
-          'subconscious/tim-qwen3.6-27b',
-        ].join('\n'),
+        SUBCONSCIOUS_MODELS: ['subconscious/glm-5.3-marathon', 'subconscious/tim-qwen3.6-27b'].join(
+          '\n',
+        ),
         SUBC_ENV_FILE: '/dev/null',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -46,22 +45,11 @@ test('Cursor installer separates the UI /v1 URL from the hook origin', async () 
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /Base URL: https:\/\/gateway\.example\/v1/);
 
-    const hookEnv = await fs.readFile(
-      path.join(home, '.cursor', 'subconscious-hooks.env'),
-      'utf8',
-    );
-    assert.match(
-      hookEnv,
-      /SUBCONSCIOUS_GATEWAY_URL='https:\/\/gateway\.example'/,
-    );
-    assert.doesNotMatch(
-      hookEnv,
-      /SUBCONSCIOUS_GATEWAY_URL='https:\/\/gateway\.example\/v1'/,
-    );
+    const hookEnv = await fs.readFile(path.join(home, '.cursor', 'subconscious-hooks.env'), 'utf8');
+    assert.match(hookEnv, /SUBCONSCIOUS_GATEWAY_URL='https:\/\/gateway\.example'/);
+    assert.doesNotMatch(hookEnv, /SUBCONSCIOUS_GATEWAY_URL='https:\/\/gateway\.example\/v1'/);
 
-    const hooks = JSON.parse(
-      await fs.readFile(path.join(home, '.cursor', 'hooks.json'), 'utf8'),
-    );
+    const hooks = JSON.parse(await fs.readFile(path.join(home, '.cursor', 'hooks.json'), 'utf8'));
     assert.equal(hooks.hooks.beforeSubmitPrompt.length, 1);
     assert.equal(hooks.hooks.preCompact.length, 1);
   } finally {

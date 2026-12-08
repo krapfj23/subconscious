@@ -20,32 +20,71 @@ before(async () => {
   roots = Object.fromEntries(
     ['claude', 'codex', 'pi', 'sc'].map((harness) => [harness, path.join(root, harness)]),
   );
-  await Promise.all(Object.values(roots).map((directory) => fs.mkdir(directory, { recursive: true })));
+  await Promise.all(
+    Object.values(roots).map((directory) => fs.mkdir(directory, { recursive: true })),
+  );
 
   await fs.writeFile(
     path.join(roots.claude, 'claude-id.jsonl'),
     [
       { type: 'ai-title', aiTitle: 'Repair the parser', sessionId: 'claude-id' },
-      { type: 'user', cwd: '/work/parser', sessionId: 'claude-id', message: { role: 'user', content: 'Fix parser edge cases' } },
-      { type: 'assistant', message: { role: 'assistant', model: 'subconscious/test', content: [{ type: 'text', text: 'I added the failing test.' }, { type: 'tool_use', input: { secret: true } }] } },
-    ].map(JSON.stringify).join('\n'),
+      {
+        type: 'user',
+        cwd: '/work/parser',
+        sessionId: 'claude-id',
+        message: { role: 'user', content: 'Fix parser edge cases' },
+      },
+      {
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          model: 'subconscious/test',
+          content: [
+            { type: 'text', text: 'I added the failing test.' },
+            { type: 'tool_use', input: { secret: true } },
+          ],
+        },
+      },
+    ]
+      .map(JSON.stringify)
+      .join('\n'),
   );
   await fs.writeFile(
     path.join(roots.codex, 'rollout-codex-id.jsonl'),
     [
       { type: 'session_meta', payload: { id: 'codex-id', cwd: '/work/codex' } },
       { type: 'turn_context', payload: { model: 'subconscious/codex' } },
-      { type: 'response_item', payload: { role: 'user', content: [{ type: 'input_text', text: 'Review the patch' }] } },
-      { type: 'response_item', payload: { role: 'assistant', content: [{ type: 'output_text', text: 'The patch is clean.' }] } },
-    ].map(JSON.stringify).join('\n'),
+      {
+        type: 'response_item',
+        payload: { role: 'user', content: [{ type: 'input_text', text: 'Review the patch' }] },
+      },
+      {
+        type: 'response_item',
+        payload: {
+          role: 'assistant',
+          content: [{ type: 'output_text', text: 'The patch is clean.' }],
+        },
+      },
+    ]
+      .map(JSON.stringify)
+      .join('\n'),
   );
   await fs.writeFile(
     path.join(roots.pi, 'pi-id.jsonl'),
     [
       { type: 'session', id: 'pi-id', cwd: '/work/pi' },
       { type: 'message', message: { role: 'user', content: 'Build the UI' } },
-      { type: 'message', message: { role: 'assistant', model: 'subconscious/pi', content: [{ type: 'text', text: 'UI built.' }] } },
-    ].map(JSON.stringify).join('\n'),
+      {
+        type: 'message',
+        message: {
+          role: 'assistant',
+          model: 'subconscious/pi',
+          content: [{ type: 'text', text: 'UI built.' }],
+        },
+      },
+    ]
+      .map(JSON.stringify)
+      .join('\n'),
   );
   await fs.writeFile(
     path.join(roots.sc, 'session-sc-id.jsonl'),
@@ -53,7 +92,9 @@ before(async () => {
       { id: 'session-sc-id', cwd: '/work/sc', model: 'subconscious/sc' },
       { type: 'user', content: 'Run the tests' },
       { type: 'assistant', text: 'Tests pass.', reasoning: 'hidden chain of thought' },
-    ].map(JSON.stringify).join('\n'),
+    ]
+      .map(JSON.stringify)
+      .join('\n'),
   );
 });
 
@@ -126,8 +167,14 @@ test('maps native resumes and portable launches to each harness CLI', () => {
   assert.deepEqual(nativeResumeArgs({ harness: 'claude', id: 'abc' }), ['--resume', 'abc']);
   assert.deepEqual(nativeResumeArgs({ harness: 'codex', id: 'abc' }), ['resume', 'abc']);
   assert.deepEqual(nativeResumeArgs({ harness: 'opencode', id: 'abc' }), ['--session', 'abc']);
-  assert.deepEqual(nativeResumeArgs({ harness: 'pi', id: 'abc', sourcePath: '/tmp/pi.jsonl' }), ['--session', '/tmp/pi.jsonl']);
-  assert.deepEqual(nativeResumeArgs({ harness: 'sc', id: 'abc', sourcePath: '/tmp/sc.jsonl' }), ['--resume', '/tmp/sc.jsonl']);
+  assert.deepEqual(nativeResumeArgs({ harness: 'pi', id: 'abc', sourcePath: '/tmp/pi.jsonl' }), [
+    '--session',
+    '/tmp/pi.jsonl',
+  ]);
+  assert.deepEqual(nativeResumeArgs({ harness: 'sc', id: 'abc', sourcePath: '/tmp/sc.jsonl' }), [
+    '--resume',
+    '/tmp/sc.jsonl',
+  ]);
   assert.deepEqual(handoffLaunchArgs('codex', 'context'), ['context']);
   assert.deepEqual(handoffLaunchArgs('opencode', 'context'), ['--prompt', 'context']);
 });

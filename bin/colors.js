@@ -1,19 +1,14 @@
 // ANSI color helpers shared across the CLI. Keep redirected output machine
 // readable and honor the standard NO_COLOR opt-out.
-const noColor = Object.prototype.hasOwnProperty.call(process.env, 'NO_COLOR');
-const forceColor =
-  process.env.FORCE_COLOR !== undefined && process.env.FORCE_COLOR !== '0';
+const noColor = Object.hasOwn(process.env, 'NO_COLOR');
+const forceColor = process.env.FORCE_COLOR !== undefined && process.env.FORCE_COLOR !== '0';
 
 export const colorEnabled =
-  !noColor &&
-  process.env.TERM !== 'dumb' &&
-  (forceColor || process.stdout.isTTY === true);
+  !noColor && process.env.TERM !== 'dumb' && (forceColor || process.stdout.isTTY === true);
 
 const ansi = (code) => (colorEnabled ? `\x1b[${code}m` : '');
-const rgb = (red, green, blue) =>
-  colorEnabled ? `\x1b[38;2;${red};${green};${blue}m` : '';
-const bgRgb = (red, green, blue) =>
-  colorEnabled ? `\x1b[48;2;${red};${green};${blue}m` : '';
+const rgb = (red, green, blue) => (colorEnabled ? `\x1b[38;2;${red};${green};${blue}m` : '');
+const bgRgb = (red, green, blue) => (colorEnabled ? `\x1b[48;2;${red};${green};${blue}m` : '');
 // Match the Subconscious Code brand palette exactly (#FF5C27).
 export const BRAND_ORANGE = '\x1b[38;2;255;92;39m';
 

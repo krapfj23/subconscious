@@ -25,7 +25,7 @@ function writeCliData() {
     agents: registry.agents.filter((agent) => agent.cli !== false),
   };
   const dest = path.join(BIN_DIR, 'registry.generated.json');
-  fs.writeFileSync(dest, JSON.stringify(out, null, 2) + '\n');
+  fs.writeFileSync(dest, `${JSON.stringify(out, null, 2)}\n`);
   console.log(`Wrote ${path.relative(ROOT, dest)}`);
 }
 
@@ -41,6 +41,7 @@ function writeModelCapabilities() {
     '# Generated from agents/registry.json. Do not edit by hand.',
     '# Exact IDs only: similarly named models do not inherit capabilities.',
     'subc_model_supports_vision() {',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the ${...} is literal shell syntax in the generated capability script.
     '  case "${1:-}" in',
     ...visionModels,
     '    *) return 1 ;;',

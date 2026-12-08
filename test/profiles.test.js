@@ -23,9 +23,9 @@ test('profile sections stay in sync with every registered CLI agent', () => {
   const expectedAgentIds = registry.agents
     .filter((agent) => agent.cli !== false)
     .map((agent) => agent.id);
-  const actualAgentIds = profiles.PROFILE_SETTING_GROUPS
-    .filter((group) => group.id !== 'shared')
-    .map((group) => group.id);
+  const actualAgentIds = profiles.PROFILE_SETTING_GROUPS.filter(
+    (group) => group.id !== 'shared',
+  ).map((group) => group.id);
 
   assert.deepEqual(actualAgentIds, expectedAgentIds);
   for (const group of profiles.PROFILE_SETTING_GROUPS) {
@@ -60,14 +60,8 @@ test('agent actions support per-agent install, status, and leftover uninstall', 
   assert.equal(agents.parseAgentAction(sc, []).action, 'launch');
   assert.equal(agents.parseAgentAction(sc, ['install']).action, 'install');
 
-  assert.throws(
-    () => agents.parseAgentAction(claude, ['install']),
-    /launch-only/,
-  );
-  assert.throws(
-    () => agents.parseAgentAction(codex, ['env']),
-    /no longer supports/,
-  );
+  assert.throws(() => agents.parseAgentAction(claude, ['install']), /launch-only/);
+  assert.throws(() => agents.parseAgentAction(codex, ['env']), /no longer supports/);
 });
 
 test('config lists profiles by default and shows a named profile', async () => {
@@ -82,7 +76,10 @@ test('config lists profiles by default and shows a named profile', async () => {
   assert.match(listed.stdout, /work/);
   assert.match(listed.stdout, /Profiles/);
   assert.match(listed.stdout, /\.env/);
-  assert.match(listed.stdout, new RegExp(profiles.profilePath('work').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(
+    listed.stdout,
+    new RegExp(profiles.profilePath('work').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  );
 
   const shown = spawnSync(process.execPath, [cli.pathname, '-p', 'work', 'config'], {
     encoding: 'utf-8',
@@ -90,7 +87,10 @@ test('config lists profiles by default and shows a named profile', async () => {
   });
   assert.equal(shown.status, 0);
   assert.match(shown.stdout, /Profile: work/);
-  assert.match(shown.stdout, new RegExp(profiles.profilePath('work').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(
+    shown.stdout,
+    new RegExp(profiles.profilePath('work').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  );
   assert.match(shown.stdout, /GATEWAY_URL=/);
   assert.doesNotMatch(shown.stdout, /shared-secret/);
 });
@@ -152,9 +152,7 @@ test('subagent model can be saved independently or reset to follow the default',
   const claudeSettings = profiles.PROFILE_SETTING_GROUPS.find(
     (group) => group.id === 'claude-code',
   ).settings;
-  assert.ok(
-    claudeSettings.some((setting) => setting.key === 'CLAUDE_CODE_SUBAGENT_MODEL'),
-  );
+  assert.ok(claudeSettings.some((setting) => setting.key === 'CLAUDE_CODE_SUBAGENT_MODEL'));
 });
 
 test('config create makes a new profile and rejects duplicates', async () => {
@@ -222,9 +220,7 @@ test('profile parsing and validation reject unsafe names and invalid values', ()
   assert.equal(profiles.validateSettingValue(gateway, 'https://gateway.example'), null);
   assert.match(profiles.validateSettingValue(gateway, 'file:///tmp/gateway'), /valid http/);
 
-  const claude = profiles.PROFILE_SETTING_GROUPS.find(
-    (group) => group.id === 'claude-code',
-  );
+  const claude = profiles.PROFILE_SETTING_GROUPS.find((group) => group.id === 'claude-code');
   const compactWindow = claude.settings.find(
     (setting) => setting.key === 'CLAUDE_CODE_AUTO_COMPACT_WINDOW',
   );
@@ -264,7 +260,10 @@ test('config edit requires a terminal and rejects unknown editors', async () => 
   });
   assert.notEqual(nonTty.status, 0);
   assert.match(nonTty.stderr, /requires a terminal/);
-  assert.match(nonTty.stderr, new RegExp(profiles.profilePath('editme').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(
+    nonTty.stderr,
+    new RegExp(profiles.profilePath('editme').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  );
 
   const unknown = spawnSync(process.execPath, [cli.pathname, 'config', 'edit', 'emacs'], {
     encoding: 'utf-8',
@@ -418,20 +417,20 @@ test('a blank profile model follows the first live catalog entry', () => {
     });
     assert.equal(extracted.model, '');
     assert.equal(extracted.modelSource, 'catalog');
-    assert.deepEqual(agents.extractModel(['--model', 'UNSET'], {
-      name: 'blank',
-      path: '/profiles/blank.env',
-      values: { MODEL: 'subconscious/glm-5.2' },
-    }), { model: '', modelSource: 'catalog', rest: [] });
+    assert.deepEqual(
+      agents.extractModel(['--model', 'UNSET'], {
+        name: 'blank',
+        path: '/profiles/blank.env',
+        values: { MODEL: 'subconscious/glm-5.2' },
+      }),
+      { model: '', modelSource: 'catalog', rest: [] },
+    );
 
     const catalog = {
       source: 'available',
       models: ['subconscious/glm-5.3-marathon', 'subconscious/glm-5.2'],
     };
-    assert.equal(
-      agents.selectLaunchModel('', 'catalog', catalog),
-      'subconscious/glm-5.3-marathon',
-    );
+    assert.equal(agents.selectLaunchModel('', 'catalog', catalog), 'subconscious/glm-5.3-marathon');
     assert.equal(
       agents.selectLaunchModel('subconscious/glm-5.2', 'profile', catalog),
       'subconscious/glm-5.2',
@@ -464,11 +463,10 @@ test('a removed saved default yields to the first live model but explicit overri
   }
 
   assert.equal(
-    agents.selectLaunchModel(
-      'subconscious/removed',
-      'profile',
-      { source: 'packaged', models: ['subconscious/live'] },
-    ),
+    agents.selectLaunchModel('subconscious/removed', 'profile', {
+      source: 'packaged',
+      models: ['subconscious/live'],
+    }),
     'subconscious/removed',
   );
 });
@@ -513,14 +511,12 @@ test('managed agent binaries take precedence over older PATH installations', () 
   const managed = path.join(path.sep, 'managed', 'sc-bin');
   const cargo = path.join(path.sep, 'legacy', 'cargo-bin');
 
-  assert.deepEqual(
-    agents.preferredBinDirsForAgent(sc, { SC_INSTALL_DIR: managed }, '/home/test'),
-    [managed],
-  );
-  assert.deepEqual(
-    agents.preferredBinDirsForAgent(sc, {}, '/home/test'),
-    [path.join('/home/test', '.local', 'bin')],
-  );
+  assert.deepEqual(agents.preferredBinDirsForAgent(sc, { SC_INSTALL_DIR: managed }, '/home/test'), [
+    managed,
+  ]);
+  assert.deepEqual(agents.preferredBinDirsForAgent(sc, {}, '/home/test'), [
+    path.join('/home/test', '.local', 'bin'),
+  ]);
   assert.deepEqual(agents.preferredBinDirsForAgent(agents.resolveAgent('codex')), []);
   // OpenCode's curl installer always uses ~/.opencode/bin and only adds it to
   // PATH through shell rc files, so it must be probed directly (#71).
@@ -529,19 +525,14 @@ test('managed agent binaries take precedence over older PATH installations', () 
     [path.resolve('/home/test', '.opencode', 'bin')],
   );
 
-  const augmented = agents.augmentPath(
-    [managed],
-    managed,
-    [cargo, managed, '/usr/bin'].join(path.delimiter),
-  ).split(path.delimiter);
+  const augmented = agents
+    .augmentPath([managed], managed, [cargo, managed, '/usr/bin'].join(path.delimiter))
+    .split(path.delimiter);
   assert.deepEqual(augmented, [managed, cargo, '/usr/bin']);
 });
 
 test('validateOriginUrl normalizes trailing slashes and rejects invalid URLs', () => {
-  assert.equal(
-    profiles.validateOriginUrl('https://platform.example/'),
-    'https://platform.example',
-  );
+  assert.equal(profiles.validateOriginUrl('https://platform.example/'), 'https://platform.example');
   assert.throws(() => profiles.validateOriginUrl('not-a-url'), /valid http/);
   assert.throws(
     () => profiles.validateOriginUrl('https://user:pass@platform.example'),

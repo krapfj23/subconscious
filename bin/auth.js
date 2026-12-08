@@ -87,9 +87,11 @@ export async function getApiKey(profile) {
 
 function openBrowser(url) {
   if (process.platform === 'win32') {
-    void openWindowsBrowser(url).then(code => {
-      if (code) throw new Error('Browser could not be opened');
-    }).catch(() => console.log(`Please open this URL manually:\n\n  ${url}\n`));
+    void openWindowsBrowser(url)
+      .then((code) => {
+        if (code) throw new Error('Browser could not be opened');
+      })
+      .catch(() => console.log(`Please open this URL manually:\n\n  ${url}\n`));
     return;
   }
   const cmd =
@@ -100,9 +102,7 @@ function openBrowser(url) {
         : `xdg-open "${url}"`;
   exec(cmd, (err) => {
     if (err) {
-      console.log(
-        `\n${c.yellow}Could not open browser automatically.${c.reset}`,
-      );
+      console.log(`\n${c.yellow}Could not open browser automatically.${c.reset}`);
       console.log(`Please open this URL manually:\n`);
       console.log(`  ${c.underline}${c.cyan}${url}${c.reset}\n`);
     }
@@ -161,7 +161,9 @@ function printDeviceInstructions(platformUrl, userCode) {
 }
 
 function printLoginFallback() {
-  console.error(`  ${c.dim}You can also copy an API key from the dashboard and run${c.reset} ${c.cyan}subc update-key <your-api-key>${c.reset}${c.dim}.${c.reset}`);
+  console.error(
+    `  ${c.dim}You can also copy an API key from the dashboard and run${c.reset} ${c.cyan}subc update-key <your-api-key>${c.reset}${c.dim}.${c.reset}`,
+  );
 }
 
 async function saveLoginKey(profileName, token) {
@@ -182,7 +184,7 @@ export async function loginCommand(_argv = [], options = {}) {
     const profile = await ensureProfile(profileName, existing.key);
     const logout =
       profileName === DEFAULT_PROFILE ? 'subc logout' : `subc --profile ${profileName} logout`;
-    const masked = existing.key.slice(0, 8) + '...' + existing.key.slice(-4);
+    const masked = `${existing.key.slice(0, 8)}...${existing.key.slice(-4)}`;
     console.log(`\n${c.yellow}Already logged in.${c.reset}`);
     console.log(`  Key: ${c.dim}${masked}${c.reset}`);
     console.log(`  Profile: ${c.dim}${profile.path}${c.reset}`);
@@ -232,17 +234,21 @@ export async function loginCommand(_argv = [], options = {}) {
       const polled = await pollDeviceLogin(platformUrl, registered.device_code, fetchImpl);
       if (polled.status === 'approved') {
         clearInterval(spinner);
-        process.stdout.write('\r' + ' '.repeat(50) + '\r');
+        process.stdout.write(`\r${' '.repeat(50)}\r`);
         const profile = await saveLoginKey(profileName, polled.key);
-        const masked = polled.key.slice(0, 8) + '...' + polled.key.slice(-4);
+        const masked = `${polled.key.slice(0, 8)}...${polled.key.slice(-4)}`;
         console.log(`  ${c.green}${c.bold}✓ Logged in successfully!${c.reset}`);
         console.log(`  ${c.dim}Key: ${masked}${c.reset}`);
         if (profileName === DEFAULT_PROFILE) {
           console.log(`  ${c.dim}Saved to ~/.subconscious/config.json${c.reset}`);
         }
         console.log(`  ${c.dim}Runbook profile: ${profile.path}${c.reset}`);
-        console.log(`  ${c.dim}Launch a terminal agent with ${c.reset}${c.cyan}subc claude${c.reset}${c.dim}, or install editor hooks with ${c.reset}${c.cyan}subc cursor install${c.reset}${c.dim}.${c.reset}`);
-        console.log(`  ${c.dim}Pi needs ${c.reset}${c.cyan}subc pi install${c.reset}${c.dim} first. List profiles with ${c.reset}${c.cyan}subc config${c.reset}${c.dim}.${c.reset}`);
+        console.log(
+          `  ${c.dim}Launch a terminal agent with ${c.reset}${c.cyan}subc claude${c.reset}${c.dim}, or install editor hooks with ${c.reset}${c.cyan}subc cursor install${c.reset}${c.dim}.${c.reset}`,
+        );
+        console.log(
+          `  ${c.dim}Pi needs ${c.reset}${c.cyan}subc pi install${c.reset}${c.dim} first. List profiles with ${c.reset}${c.cyan}subc config${c.reset}${c.dim}.${c.reset}`,
+        );
         console.log();
         return;
       }
@@ -252,12 +258,12 @@ export async function loginCommand(_argv = [], options = {}) {
       await new Promise((resolve) => setTimeout(resolve, DEVICE_POLL_INTERVAL_MS));
     }
     clearInterval(spinner);
-    process.stdout.write('\r' + ' '.repeat(50) + '\r');
+    process.stdout.write(`\r${' '.repeat(50)}\r`);
     console.log(`\n  ${c.dim}Login cancelled.${c.reset}\n`);
     process.exitCode = 1;
   } catch (error) {
     clearInterval(spinner);
-    process.stdout.write('\r' + ' '.repeat(50) + '\r');
+    process.stdout.write(`\r${' '.repeat(50)}\r`);
     console.error(`  ${c.red}✗ ${error.message}${c.reset}`);
     printLoginFallback();
     console.log();
@@ -310,9 +316,7 @@ export async function logoutCommand(_argv = [], options = {}) {
     await saveConfig(config);
   }
 
-  console.log(
-    `\n  ${c.green}✓${c.reset} Logged out of profile '${profileName}'.${c.reset}\n`,
-  );
+  console.log(`\n  ${c.green}✓${c.reset} Logged out of profile '${profileName}'.${c.reset}\n`);
 }
 
 export async function whoamiCommand(_argv = [], options = {}) {
@@ -324,14 +328,12 @@ export async function whoamiCommand(_argv = [], options = {}) {
 
   if (!auth) {
     console.log(`\n  ${c.dim}Not logged in.${c.reset}`);
-    console.log(
-      `  Run ${c.cyan}subc ${profileFlag}login${c.reset} to get started.\n`,
-    );
+    console.log(`  Run ${c.cyan}subc ${profileFlag}login${c.reset} to get started.\n`);
     return;
   }
 
   const { key, source } = auth;
-  const masked = key.slice(0, 8) + '...' + key.slice(-4);
+  const masked = `${key.slice(0, 8)}...${key.slice(-4)}`;
 
   console.log();
 
@@ -365,7 +367,9 @@ export async function whoamiCommand(_argv = [], options = {}) {
       );
     }
   } catch {
-    console.log(`  ${c.green}✓ Authenticated${c.reset} ${c.dim}(offline — key not verified)${c.reset}`);
+    console.log(
+      `  ${c.green}✓ Authenticated${c.reset} ${c.dim}(offline — key not verified)${c.reset}`,
+    );
     console.log(`  ${c.dim}Key:    ${masked}${c.reset}`);
     console.log(`  ${c.dim}Source: ${source}${c.reset}`);
   }

@@ -50,7 +50,10 @@ async function pathExists(file) {
   }
 }
 
-export async function tuiSourceIsNewerThan(binary, sourceFile = path.join(TUI_SOURCE_DIR, 'cmd/subc-tui/main.go')) {
+export async function tuiSourceIsNewerThan(
+  binary,
+  sourceFile = path.join(TUI_SOURCE_DIR, 'cmd/subc-tui/main.go'),
+) {
   try {
     const [binaryStat, sourceStat] = await Promise.all([fs.stat(binary), fs.stat(sourceFile)]);
     return sourceStat.mtimeMs > binaryStat.mtimeMs;
@@ -79,7 +82,7 @@ export async function resolveTuiExecutable(options = {}) {
     const packaged = path.join(BIN_DIR, 'native', target);
     // Source checkouts keep a cached host binary for speed. If TUI source is
     // newer, that cache is stale (for example it will reject --updates).
-    if (await pathExists(packaged) && !(hasSource && (await tuiSourceIsNewerThan(packaged)))) {
+    if ((await pathExists(packaged)) && !(hasSource && (await tuiSourceIsNewerThan(packaged)))) {
       return { command: packaged, args: [], cwd: undefined };
     }
   }
@@ -111,9 +114,7 @@ function platformFor(profile) {
 }
 
 async function packageVersion() {
-  const pkg = JSON.parse(
-    await fs.readFile(new URL('../package.json', import.meta.url), 'utf-8'),
-  );
+  const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf-8'));
   return pkg.version;
 }
 
@@ -215,8 +216,7 @@ export async function createLocalTuiState(profileName = DEFAULT_PROFILE, options
     subagentModel: subagentModelFor(activeProfile),
     gatewayUrl,
     savedGatewayUrl:
-      activeProfile.values.GATEWAY_URL?.trim().replace(/\/+$/, '') ||
-      RUNBOOK_DEFAULTS.GATEWAY_URL,
+      activeProfile.values.GATEWAY_URL?.trim().replace(/\/+$/, '') || RUNBOOK_DEFAULTS.GATEWAY_URL,
     gatewayOverridden: Boolean(process.env.SUBCONSCIOUS_BASE_URL?.trim()),
     platformUrl,
     savedPlatformUrl:

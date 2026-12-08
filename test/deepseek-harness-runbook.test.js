@@ -61,8 +61,12 @@ function runHarness(root, binDir, args = [], overrides = {}) {
     let stderr = '';
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
     child.on('error', reject);
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });
@@ -97,7 +101,11 @@ test('DeepSeek Harness launches web with a temporary live-catalog provider', asy
     assert.doesNotMatch(overlay, /test-harness-key/);
     const entries = overlay.split('          - id: ').slice(1);
     for (const entry of entries) {
-      assert.equal(entry.includes('input: [text, image]'), entry.startsWith("'subconscious/deepseek-v4.1-flash-marathon'"), entry);
+      assert.equal(
+        entry.includes('input: [text, image]'),
+        entry.startsWith("'subconscious/deepseek-v4.1-flash-marathon'"),
+        entry,
+      );
     }
 
     assert.equal(
@@ -114,19 +122,20 @@ test('DeepSeek Harness supports headless mode and mirrors its exit status', asyn
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-dsh-headless-test-'));
   try {
     const binDir = await makeFakeDsh(root);
-    const result = await runHarness(
-      root,
-      binDir,
-      ['headless', 'fix the tests'],
-      { DSH_FAKE_EXIT_CODE: '7', MODEL: 'subconscious/deepseek-v4.1-flash-marathon' },
-    );
+    const result = await runHarness(root, binDir, ['headless', 'fix the tests'], {
+      DSH_FAKE_EXIT_CODE: '7',
+      MODEL: 'subconscious/deepseek-v4.1-flash-marathon',
+    });
     assert.equal(result.code, 7);
     const args = await readNullArgs(path.join(root, 'args'));
     assert.deepEqual(args.slice(0, 2), ['--profile', 'headless']);
     assert.deepEqual(args.slice(-1), ['fix the tests']);
     const overlay = await fs.readFile(path.join(root, 'overlay.yml'), 'utf8');
     assert.match(overlay, /model: 'subconscious\/deepseek-v4\.1-flash-marathon'/);
-    assert.match(overlay, /name: 'subconscious\/deepseek-v4\.1-flash-marathon'\n            input: \[text, image\]/);
+    assert.match(
+      overlay,
+      /name: 'subconscious\/deepseek-v4\.1-flash-marathon'\n {12}input: \[text, image\]/,
+    );
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

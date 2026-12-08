@@ -14,7 +14,10 @@ export function imageContentType(buffer) {
   if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return 'image/jpeg';
   }
-  if (buffer.length >= PNG_SIGNATURE.length && buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
+  if (
+    buffer.length >= PNG_SIGNATURE.length &&
+    buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
+  ) {
     return 'image/png';
   }
   return null;
@@ -52,7 +55,10 @@ async function readLinuxClipboard() {
   ];
   for (const [command, args] of commands) {
     try {
-      const { stdout } = await execFileAsync(command, args, { encoding: 'buffer', maxBuffer: 8 * 1024 * 1024 });
+      const { stdout } = await execFileAsync(command, args, {
+        encoding: 'buffer',
+        maxBuffer: 8 * 1024 * 1024,
+      });
       if (stdout?.length) return stdout;
     } catch {
       // Try the next clipboard tool.

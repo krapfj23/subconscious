@@ -10,11 +10,9 @@ const fakeBinDir = path.join(testDir, 'bin');
 const piDir = path.join(testDir, 'pi-agent');
 await fs.mkdir(fakeBinDir, { recursive: true });
 await fs.mkdir(piDir, { recursive: true });
-await fs.writeFile(
-  path.join(fakeBinDir, 'pi'),
-  '#!/bin/sh\nprintf \'%s\\n\' "$*"\n',
-  { mode: 0o755 },
-);
+await fs.writeFile(path.join(fakeBinDir, 'pi'), '#!/bin/sh\nprintf \'%s\\n\' "$*"\n', {
+  mode: 0o755,
+});
 
 after(async () => {
   await fs.rm(testDir, { recursive: true, force: true });

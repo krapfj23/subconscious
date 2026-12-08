@@ -31,9 +31,7 @@ const PREVIOUS_DEFAULT_GATEWAYS = new Set([
 const CONFIG_OVERRIDE = process.env.SUBC_CONFIG_DIR?.trim();
 const CONFIG_DIR = CONFIG_OVERRIDE || path.join(os.homedir(), '.subconscious');
 export const PROFILES_DIR = path.join(CONFIG_DIR, 'profiles');
-const LEGACY_PROFILES_DIR = CONFIG_OVERRIDE
-  ? null
-  : path.join(os.homedir(), '.subcon', 'profiles');
+const LEGACY_PROFILES_DIR = CONFIG_OVERRIDE ? null : path.join(os.homedir(), '.subcon', 'profiles');
 
 export const RUNBOOK_DEFAULTS = {
   GATEWAY_URL: registry.defaults.baseUrl,
@@ -632,19 +630,17 @@ async function printProfile(profile) {
     return;
   }
   const text = await fs.readFile(profile.path, 'utf-8');
-  console.log(
-    text
-      .replace(/\n$/, '')
-      .split('\n')
-      .map(redactEnvLine)
-      .join('\n'),
-  );
+  console.log(text.replace(/\n$/, '').split('\n').map(redactEnvLine).join('\n'));
   console.log();
 }
 
 export function isUnsetSetting(value) {
-  const normalized = String(value ?? '').trim().toUpperCase();
-  return normalized === 'UNSET' || normalized === 'FOLLOW-GATEWAY' || normalized === 'FOLLOW-DEFAULT';
+  const normalized = String(value ?? '')
+    .trim()
+    .toUpperCase();
+  return (
+    normalized === 'UNSET' || normalized === 'FOLLOW-GATEWAY' || normalized === 'FOLLOW-DEFAULT'
+  );
 }
 
 export function resolvedModelSetting(value) {
@@ -684,7 +680,11 @@ export function validateSettingValue(setting, value) {
   return null;
 }
 
-const ALLOWED_EDITORS = new Set(process.platform === 'win32' ? ['notepad', 'code', 'code-insiders', 'vim', 'nano'] : ['vim', 'nano']);
+const ALLOWED_EDITORS = new Set(
+  process.platform === 'win32'
+    ? ['notepad', 'code', 'code-insiders', 'vim', 'nano']
+    : ['vim', 'nano'],
+);
 
 function commandExists(bin) {
   try {
@@ -831,7 +831,10 @@ export async function configCommand(argv, profileName = DEFAULT_PROFILE, options
     return;
   }
 
-  if (action === 'list' || (action === 'default' && !options.profileExplicit && !Object.keys(updates).length)) {
+  if (
+    action === 'list' ||
+    (action === 'default' && !options.profileExplicit && !Object.keys(updates).length)
+  ) {
     await printProfileList(profileName);
     return;
   }
@@ -896,7 +899,9 @@ export function modelsCommand(models = SUPPORTED_MODELS, options = {}) {
 }
 
 export function validateOriginUrl(rawUrl, label = 'URL') {
-  const normalized = String(rawUrl ?? '').trim().replace(/\/+$/, '');
+  const normalized = String(rawUrl ?? '')
+    .trim()
+    .replace(/\/+$/, '');
   if (!normalized) {
     throw new Error(`${label} cannot be blank`);
   }

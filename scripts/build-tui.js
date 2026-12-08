@@ -38,19 +38,15 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 for (const target of selectedTargets) {
   const output = path.join(OUTPUT_DIR, filename(target));
   console.log(`Building ${target.platform}/${target.arch} → ${path.relative(CLI_DIR, output)}`);
-  execFileSync(
-    'go',
-    ['build', '-trimpath', '-ldflags=-s -w', '-o', output, './cmd/subc-tui'],
-    {
-      cwd: TUI_DIR,
-      env: {
-        ...process.env,
-        CGO_ENABLED: '0',
-        GOOS: target.platform,
-        GOARCH: target.arch,
-      },
-      stdio: 'inherit',
+  execFileSync('go', ['build', '-trimpath', '-ldflags=-s -w', '-o', output, './cmd/subc-tui'], {
+    cwd: TUI_DIR,
+    env: {
+      ...process.env,
+      CGO_ENABLED: '0',
+      GOOS: target.platform,
+      GOARCH: target.arch,
     },
-  );
+    stdio: 'inherit',
+  });
   if (target.platform !== 'windows') fs.chmodSync(output, 0o755);
 }

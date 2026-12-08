@@ -25,9 +25,7 @@ test('direct npm publishing is blocked outside the Release Please workflow', () 
 });
 
 test('the CLI package only publishes from the Release Please workflow', async () => {
-  const pkg = JSON.parse(
-    await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'),
-  );
+  const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts.prepublishOnly, 'node scripts/require-publish-script.js');
   assert.equal(pkg.scripts.prepare, 'node scripts/install-git-hooks.js');
 

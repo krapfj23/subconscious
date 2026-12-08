@@ -35,22 +35,33 @@ test('Codex advertises image input for DeepSeek V4.1 only, selected or in the pi
   const visionModel = 'subconscious/deepseek-v4.1-flash-marathon';
   const otherModel = 'subconscious/deepseek-v4-flash-marathon';
   for (const selected of [visionModel, otherModel]) {
-    const result = spawnSync('bash', [new URL('../bin/runbook/codex/run.sh', import.meta.url).pathname], {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        PATH: `${testDir}:${process.env.PATH}`,
-        GATEWAY_URL: 'https://gateway.example', API_KEY: 'sk-test', MODEL: selected,
-        SUBCONSCIOUS_MODELS: [otherModel, visionModel, `${visionModel}-other`].join('\n'),
-        SUBC_ENV_FILE: os.devNull, CODEX_DIR: path.join(testDir, '.codex'),
-        CAPTURED_CATALOG: capturedCatalog,
+    const result = spawnSync(
+      'bash',
+      [new URL('../bin/runbook/codex/run.sh', import.meta.url).pathname],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${testDir}:${process.env.PATH}`,
+          GATEWAY_URL: 'https://gateway.example',
+          API_KEY: 'sk-test',
+          MODEL: selected,
+          SUBCONSCIOUS_MODELS: [otherModel, visionModel, `${visionModel}-other`].join('\n'),
+          SUBC_ENV_FILE: os.devNull,
+          CODEX_DIR: path.join(testDir, '.codex'),
+          CAPTURED_CATALOG: capturedCatalog,
+        },
       },
-    });
+    );
     assert.equal(result.status, 0, result.stderr);
     const catalog = JSON.parse(await fs.readFile(capturedCatalog, 'utf8'));
     assert.equal(catalog.models[0].slug, selected);
     for (const model of catalog.models) {
-      assert.deepEqual(model.input_modalities, model.slug === visionModel ? ['text', 'image'] : undefined, model.slug);
+      assert.deepEqual(
+        model.input_modalities,
+        model.slug === visionModel ? ['text', 'image'] : undefined,
+        model.slug,
+      );
     }
   }
 });
@@ -147,10 +158,7 @@ test('Codex launch caps subagent concurrency with the documented key', async () 
   // `agents.max_threads` is only a legacy alias, and Codex documents no
   // nesting-depth limit at all, so concurrency is the only real lever.
   const args = await captureArgs({ MAX_CONCURRENT_SUBAGENTS: '3' });
-  assert.ok(
-    args.includes('agents.max_concurrent_threads_per_session=3'),
-    args.join(' '),
-  );
+  assert.ok(args.includes('agents.max_concurrent_threads_per_session=3'), args.join(' '));
   assert.ok(args.includes('agents.interrupt_message=true'), args.join(' '));
   assert.ok(
     !args.some((arg) => arg.startsWith('agents.max_depth=')),
@@ -167,18 +175,12 @@ test('Codex launch keeps subagents off the parent max reasoning effort', async (
   // `</think>`, so the turn returns as prose with no tool call and the agent
   // reports success having written nothing.
   const args = await captureArgs();
-  assert.ok(
-    args.includes('agents.default_subagent_reasoning_effort=low'),
-    args.join(' '),
-  );
+  assert.ok(args.includes('agents.default_subagent_reasoning_effort=low'), args.join(' '));
 });
 
 test('CODEX_SUBAGENT_REASONING_EFFORT can be overridden or cleared', async () => {
   const high = await captureArgs({ CODEX_SUBAGENT_REASONING_EFFORT: 'high' });
-  assert.ok(
-    high.includes('agents.default_subagent_reasoning_effort=high'),
-    high.join(' '),
-  );
+  assert.ok(high.includes('agents.default_subagent_reasoning_effort=high'), high.join(' '));
 
   const cleared = await captureArgs({ CODEX_SUBAGENT_REASONING_EFFORT: '' });
   assert.ok(
@@ -224,8 +226,5 @@ test('Codex launch no longer pins a legacy Codex for subagents', async () => {
   // Subagents used to require npx codex@0.132.0; current Codex handles them.
   const args = await captureArgs();
   assert.ok(!args.some((arg) => arg.includes('0.132.0')), args.join(' '));
-  assert.ok(
-    !args.some((arg) => arg === 'features.multi_agent=true'),
-    args.join(' '),
-  );
+  assert.ok(!args.some((arg) => arg === 'features.multi_agent=true'), args.join(' '));
 });

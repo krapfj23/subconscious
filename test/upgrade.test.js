@@ -48,15 +48,21 @@ test('parseUpgradeArgs accepts --latest and rejects unknown flags', () => {
 
 test('detectInstallCommand picks the package manager from the install path', () => {
   assert.equal(
-    detectInstallCommand('/Users/me/Library/pnpm/global/5/.pnpm/subconscious-cli@4.0.0/bin/upgrade.js'),
+    detectInstallCommand(
+      '/Users/me/Library/pnpm/global/5/.pnpm/subconscious-cli@4.0.0/bin/upgrade.js',
+    ),
     `pnpm add -g ${PACKAGE_NAME}@latest`,
   );
   assert.equal(
-    detectInstallCommand('/Users/me/.yarn/berry/global/node_modules/subconscious-cli/bin/upgrade.js'),
+    detectInstallCommand(
+      '/Users/me/.yarn/berry/global/node_modules/subconscious-cli/bin/upgrade.js',
+    ),
     `yarn global add ${PACKAGE_NAME}@latest`,
   );
   assert.equal(
-    detectInstallCommand('/Users/me/.bun/install/global/node_modules/subconscious-cli/bin/upgrade.js'),
+    detectInstallCommand(
+      '/Users/me/.bun/install/global/node_modules/subconscious-cli/bin/upgrade.js',
+    ),
     `bun add -g ${PACKAGE_NAME}@latest`,
   );
   assert.equal(

@@ -1,0 +1,165 @@
+schemaVersion: contract/v0
+ticket: TES-49
+size: lite
+goal: Contributors and Ubuntu CI run Biome lint and format checks over the CLI's JavaScript and the three TypeScript extension files, and tsc --noEmit typechecking over just those three files.
+scope:
+  in:
+    - Biome lint and format coverage for bin, scripts, test, and the three TypeScript extension files
+    - npm run lint and npm run typecheck package scripts
+    - tsc --noEmit typechecking scoped to the three extension files with JavaScript left unchecked
+    - CI steps running both commands in the unix-regression job on Ubuntu
+    - Contributor documentation of both commands
+  out:
+    - TypeScript checking of JavaScript files
+    - Windows-only workflow changes
+    - Behavior changes to the CLI or the extension files
+no_change:
+  - Existing command names
+  - Existing git hooks wiring (simple-git-hooks commit-msg to commitlint, prepare script, scripts/install-git-hooks.js)
+files_likely_touched:
+  - .factory/contract.yaml
+  - biome.json
+  - package.json
+  - package-lock.json
+  - bin/agents.js
+  - bin/auth.js
+  - bin/cli.js
+  - bin/clipboard-image.js
+  - bin/colors.js
+  - bin/feedback.js
+  - bin/profiles.js
+  - bin/runbook/opencode/subconscious-compaction.ts
+  - bin/runbook/pi/subconscious-compaction.ts
+  - bin/sessions.js
+  - bin/tui.js
+  - bin/update-check.js
+  - bin/upgrade.js
+  - bin/usage.js
+  - bin/windows/agents.js
+  - bin/windows/claude.js
+  - bin/windows/common.js
+  - bin/windows/hook.cjs
+  - bin/windows/install.js
+  - bin/windows/launch.js
+  - bin/windows/pi-compaction.ts
+  - bin/windows/process.js
+  - bin/windows/setup.js
+  - scripts/build-tui.js
+  - test/branding.test.js
+  - test/codex-runbook.test.js
+  - test/copilot-install.test.js
+  - test/cursor-install.test.js
+  - test/cursor-runbook.test.js
+  - test/deepseek-harness-runbook.test.js
+  - test/feedback.test.js
+  - test/model-capabilities.test.js
+  - test/models.test.js
+  - test/opencode-runbook.test.js
+  - test/pi-runbook.test.js
+  - test/profiles.test.js
+  - test/release.test.js
+  - test/sessions.test.js
+  - test/subconscious-code-runbook.test.js
+  - test/update-check.test.js
+  - test/upgrade.test.js
+  - test/windows.test.js
+  - scripts/generate-agents.js
+  - test/claude-runbook.test.js
+  - tsconfig.json
+  - types/opencode-plugin.d.ts
+  - .github/workflows/cli-windows.yml
+  - CONTRIBUTING.md
+assertions:
+  - id: A1
+    ears: WHEN a contributor runs npm run lint THE system SHALL lint and format-check bin, scripts, test, and the three TypeScript extension files with Biome and exit 0.
+    kind: nonfunctional
+    example:
+      given: npm run lint
+      expect: biome check exits 0 with no diagnostics over bin, scripts, and test, including bin/windows/pi-compaction.ts and the two runbook compaction extensions
+    check: static
+    command: npm run lint
+    must_fail_before: false
+    source: ticket
+  - id: A2
+    ears: WHEN a contributor runs npm run typecheck THE system SHALL typecheck the three TypeScript extension files with tsc and no emit and exit 0.
+    kind: nonfunctional
+    example:
+      given: npm run typecheck
+      expect: tsc --noEmit passes over bin/runbook/opencode/subconscious-compaction.ts, bin/runbook/pi/subconscious-compaction.ts, and bin/windows/pi-compaction.ts
+    check: static
+    command: npm run typecheck
+    must_fail_before: false
+    source: ticket
+  - id: A3
+    ears: WHEN the TypeScript program is assembled THE system SHALL include the three extension files and leave every JavaScript file unchecked.
+    kind: nonfunctional
+    example:
+      given: tsconfig.json with no allowJs and an include of the three extension files
+      expect: no .js file enters the program and all three extension files do
+    check: static
+    command: node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions||{};const inc=c.include||[];if(o.allowJs)throw new Error("allowJs set");if(o.checkJs)throw new Error("checkJs set");if(inc.some((f)=>f.endsWith(".js")))throw new Error("js in include");for(const f of ["bin/runbook/opencode/subconscious-compaction.ts","bin/runbook/pi/subconscious-compaction.ts","bin/windows/pi-compaction.ts"]){if(!inc.includes(f))throw new Error("missing "+f)}'
+    must_fail_before: false
+    source: ticket
+  - id: A4
+    ears: WHEN CI runs the unix-regression job THE system SHALL install dependencies and run npm run lint and npm run typecheck on Ubuntu.
+    kind: nonfunctional
+    example:
+      given: the unix-regression job with its ubuntu-latest matrix entry
+      expect: the job runs npm ci, npm run lint, and npm run typecheck before the existing npm test, test:tui, and build:tui:host steps
+    check: static
+    command: sh -c "awk '/unix-regression:/,0' .github/workflows/cli-windows.yml | grep -q 'npm ci' && awk '/unix-regression:/,0' .github/workflows/cli-windows.yml | grep -q 'npm run lint' && awk '/unix-regression:/,0' .github/workflows/cli-windows.yml | grep -q 'npm run typecheck' && awk '/unix-regression:/,0' .github/workflows/cli-windows.yml | grep -q 'ubuntu-latest'"
+    must_fail_before: false
+    source: ticket
+  - id: A5
+    ears: WHEN a contributor reads CONTRIBUTING.md THE system SHALL document npm run lint and npm run typecheck as checks before a pull request.
+    kind: nonfunctional
+    example:
+      given: the checks section of CONTRIBUTING.md
+      expect: both commands appear alongside npm test as checks to run before a pull request
+    check: static
+    command: sh -c "grep -q 'npm run lint' CONTRIBUTING.md && grep -q 'npm run typecheck' CONTRIBUTING.md"
+    must_fail_before: false
+    source: ticket
+  - id: A6
+    ears: WHEN the repository changes THE system SHALL keep the existing git hooks wiring unchanged.
+    kind: no-change
+    example:
+      given: package.json after the change
+      expect: prepare still runs scripts/install-git-hooks.js and simple-git-hooks still wires commit-msg to commitlint
+    check: static
+    command: node -e 'const p=require("./package.json");if(p.scripts.prepare!=="node scripts/install-git-hooks.js")throw new Error("prepare changed");if((p["simple-git-hooks"]||{})["commit-msg"]!=="npx --no-install commitlint --edit $1")throw new Error("hook changed")'
+    must_fail_before: false
+    source: ticket
+  - id: A7
+    ears: WHEN the existing test suite runs THE system SHALL keep it passing.
+    kind: no-change
+    example:
+      given: npm test
+      expect: the suite passes as on the pinned base (183 passed, 3 skipped on Node 22.20.0)
+    check: unit
+    command: npm test
+    must_fail_before: false
+    source: ticket
+slices:
+  - id: S1
+    does: Add Biome lint and format coverage for bin, scripts, test, and the three extension files, preserving the repository's style.
+    assertions:
+      - A1
+    check: npm run lint
+  - id: S2
+    does: Typecheck the three TypeScript extension files with tsc --noEmit, leaving JavaScript unchecked.
+    assertions:
+      - A2
+      - A3
+    check: npm run typecheck
+  - id: S3
+    does: Run npm run lint and npm run typecheck in the unix-regression CI job on Ubuntu.
+    assertions:
+      - A4
+    check: sh -c "awk '/unix-regression:/,0' .github/workflows/cli-windows.yml | grep -q 'npm run lint' && awk '/unix-regression:/,0' .github/workflows/cli-windows.yml | grep -q 'npm run typecheck'"
+  - id: S4
+    does: Document npm run lint and npm run typecheck for contributors.
+    assertions:
+      - A5
+    check: sh -c "grep -q 'npm run lint' CONTRIBUTING.md && grep -q 'npm run typecheck' CONTRIBUTING.md"
+open_decisions: []

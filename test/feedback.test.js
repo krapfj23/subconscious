@@ -76,11 +76,16 @@ test('submitFeedback posts JSON with the bearer key', async () => {
     return res;
   };
 
-  const out = await submitFeedback('sk-test', 'https://platform.example.com/', {
-    subject: 'Bug',
-    message: 'Playground stuck',
-    context: {},
-  }, fetchImpl);
+  const out = await submitFeedback(
+    'sk-test',
+    'https://platform.example.com/',
+    {
+      subject: 'Bug',
+      message: 'Playground stuck',
+      context: {},
+    },
+    fetchImpl,
+  );
 
   assert.equal(out, res);
   assert.equal(calls.length, 1);
