@@ -1,0 +1,180 @@
+schemaVersion: contract/v0
+ticket: TES-47
+size: full
+goal: The CLI no longer offers Cursor IDE support; every other supported integration keeps working.
+scope:
+  in:
+    - Cursor agent routing and the subc cursor command in the launcher
+    - Cursor runbook data under bin/runbook/cursor and its shared.json listing
+    - Help, login onboarding, and retired-setup copy that names Cursor
+    - Windows Cursor hook setup (bin/windows/setup.js, bin/windows/hook.cjs)
+    - package.json description and keywords
+    - Repo docs naming Cursor support (README.md, bin/runbook/README.md, WINDOWS_TESTING.md)
+    - Tests covering Cursor support or using Cursor as a fixture agent
+  out:
+    - Docs website
+    - Platform and gateway
+    - CHANGELOG.md release history
+    - Go TUI list-position cursor naming (tui/cmd/subc-tui runtime code)
+no_change:
+  - >-
+    Command names and launch behavior of the six remaining agents (opencode, claude, codex, pi,
+    copilot, dsh)
+  - Copilot, Codex, and Pi install, status, and uninstall behavior, including Windows hook merges
+  - harness-manifest JSON schema_version and structure
+  - Profile settings and session browsing for the remaining agents
+files_likely_touched:
+  - .factory/contract.yaml
+  - bin/runbook/shared.json
+  - bin/runbook/cursor/agent.json
+  - bin/runbook/cursor/hook.sh
+  - bin/runbook/cursor/hooks.json
+  - bin/runbook/cursor/install.sh
+  - bin/cli.js
+  - bin/auth.js
+  - bin/windows/setup.js
+  - bin/windows/hook.cjs
+  - package.json
+  - README.md
+  - bin/runbook/README.md
+  - WINDOWS_TESTING.md
+  - test/cursor-install.test.js
+  - test/cursor-runbook.test.js
+  - test/headless.test.js
+  - test/profiles.test.js
+  - test/windows.test.js
+  - tui/cmd/subc-tui/main_test.go
+assertions:
+  - id: A1
+    ears: >-
+      WHEN a user runs the cursor agent command THE system SHALL report an unknown command instead
+      of running Cursor setup.
+    kind: behavior
+    example:
+      given: subc cursor install and subc help cursor with a temporary HOME and no credentials
+      expect: >-
+        both exit 1; the first prints Unknown command: cursor, the second Unknown coding agent:
+        cursor
+    check: e2e
+    command: '"$TF_CHECK_DIR/cursor-unknown.sh"'
+    must_fail_before: true
+    source: ticket
+  - id: A2
+    ears: WHEN a user requests CLI help THE system SHALL list every remaining supported coding agent.
+    kind: ui
+    example:
+      given: subc --help
+      expect: opencode, claude, codex, pi, copilot, and dsh each appear under Coding agents
+    check: e2e
+    command: '"$TF_CHECK_DIR/help-agents.sh"'
+    must_fail_before: false
+    source: ticket
+  - id: A3
+    ears: WHEN a user requests CLI help THE system SHALL not mention Cursor.
+    kind: ui
+    example:
+      given: subc --help and subc help
+      expect: no occurrence of cursor in either output
+    check: e2e
+    command: '"$TF_CHECK_DIR/help-no-cursor.sh"'
+    must_fail_before: true
+    source: ticket
+  - id: A4
+    ears: >-
+      WHEN a consumer parses subc harness-manifest --json THE system SHALL report exactly the six
+      remaining harnesses and no cursor entry.
+    kind: data
+    example:
+      given: subc harness-manifest --json parsed as JSON
+      expect: harnesses keys are claude-code, codex, copilot, deepseek-harness, opencode, pi
+    check: e2e
+    command: '"$TF_CHECK_DIR/manifest-ids.sh"'
+    must_fail_before: true
+    source: ticket
+  - id: A5
+    ears: >-
+      WHEN the Copilot integration suite runs THE system SHALL pass unchanged, keeping the other
+      supported IDE integration working.
+    kind: no-change
+    example:
+      given: node --test test/copilot-install.test.js
+      expect: all tests pass
+    check: unit
+    command: node --test test/copilot-install.test.js
+    must_fail_before: false
+    source: ticket
+  - id: A6
+    ears: >-
+      WHEN the full repository suite runs THE system SHALL pass for every remaining agent and
+      unrelated coding-agent behavior.
+    kind: no-change
+    example:
+      given: npm test
+      expect: all tests pass
+    check: unit
+    command: npm test
+    must_fail_before: false
+    source: ticket
+  - id: A7
+    ears: >-
+      WHEN the Cursor reference sweep runs over CLI code, tests, and repo docs THE system SHALL
+      contain no Cursor-specific references.
+    kind: behavior
+    example:
+      given: git grep -iI cursor over bin scripts test package.json README.md WINDOWS_TESTING.md
+      expect: no matches (tui list-position naming and CHANGELOG history excluded)
+    check: static
+    command: '"$TF_CHECK_DIR/no-cursor-refs.sh"'
+    must_fail_before: true
+    source: ticket
+  - id: A8
+    ears: >-
+      WHEN login succeeds THE onboarding hint SHALL name a supported editor-hooks integration and
+      not Cursor.
+    kind: ui
+    example:
+      given: the login success message in bin/auth.js
+      expect: it suggests subc copilot install and contains no cursor reference
+    check: static
+    command: '"$TF_CHECK_DIR/onboarding-copy.sh"'
+    must_fail_before: true
+    source: ticket
+  - id: A9
+    ears: >-
+      WHEN a user runs the retired subc setup command THE notice SHALL still print and point at a
+      supported agent command.
+    kind: behavior
+    example:
+      given: subc setup with no agent argument
+      expect: exit 1 with the retirement notice suggesting subc copilot install and no cursor mention
+    check: e2e
+    command: '"$TF_CHECK_DIR/setup-retirement.sh"'
+    must_fail_before: true
+    source: ticket
+slices:
+  - id: S1
+    does: >-
+      Remove the Cursor agent from launcher data, routing, help, onboarding copy, and package
+      metadata; drop its dedicated tests.
+    assertions:
+      - A1
+      - A2
+      - A3
+      - A4
+      - A8
+      - A9
+    check: node --test test/agent-files.test.js test/headless.test.js test/profiles.test.js
+  - id: S2
+    does: >-
+      Remove the Windows Cursor hook setup and its tests while keeping the other Windows
+      integrations intact.
+    assertions:
+      - A5
+      - A6
+    check: npm test
+  - id: S3
+    does: Remove Cursor references from repo docs and rename the setup-agent fixture in the Go TUI test.
+    assertions:
+      - A7
+    check: npm run test:tui
+open_decisions: []
