@@ -492,6 +492,10 @@ async function main() {
       printT3Help();
       return;
     }
+    if (args[1] === 'config') {
+      printConfigHelp();
+      return;
+    }
     const agent = resolveAgent(args[1]);
     if (!agent) throw new Error(`Unknown coding agent: ${args[1]}`);
     const profile = await loadProfile(profileName);

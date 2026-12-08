@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "contract/v0",
+  "ticket": "TES-50",
+  "size": "lite",
+  "goal": "subc help config prints the config command help and exits 0, matching subc config help.",
+  "scope": {
+    "in": [
+      "The `subc help config` dispatch in bin/cli.js",
+      "A regression test for the public help form"
+    ],
+    "out": [
+      "Help for the other built-in commands (login, logout, whoami, update-key, update-url, update-platform-url, usage, feedback, upgrade, models, sessions, harness-manifest, setup, settings) — the author limited the fix to config",
+      "Agent help (opencode and its open-code alias, claude, codex, pi, copilot, dsh)",
+      "The retired-cursor notice, `subc help t3`, and bare `subc help`",
+      "The config command's own behavior and help text",
+      "`subc --version`"
+    ]
+  },
+  "no_change": [
+    "Agent help: `subc help <agent>` and `subc <agent> help` print the same agent help and exit 0",
+    "`subc help cursor` prints the retired-Cursor notice and exits 1",
+    "`subc help t3` prints the t3 help and exits 0; bare `subc help` prints the main help and exits 0",
+    "Every non-agent topic except config still exits 1 with `Unknown coding agent: <topic>`",
+    "The config help text printed by printConfigHelp, and all `subc config` actions",
+    "`subc --version` prints 9.0.0 and exits 0"
+  ],
+  "files_likely_touched": [
+    "bin/cli.js",
+    "test/cli-help.test.js",
+    ".factory/contract.yaml"
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "ears": "WHEN a user runs `subc help config` THE system SHALL print the same help `subc config help` prints and exit 0, without login or service contact.",
+      "kind": "behavior",
+      "example": {
+        "given": "subc help config, fresh config dir, no credentials, update check disabled",
+        "expect": "stdout byte-identical to `subc config help`, exit 0, no `Unknown coding agent` error"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes50-probe.js\" bin/cli.js A1",
+      "must_fail_before": true,
+      "source": "author"
+    },
+    {
+      "id": "A2",
+      "ears": "WHEN the repository test suite runs THE system SHALL include a regression test for the public command that pins `subc help config` to the reversed form's help.",
+      "kind": "behavior",
+      "example": {
+        "given": "the A2 command on the built candidate",
+        "expect": "the named test passes (exit 0); the same command fails on the pinned base, where the file does not exist"
+      },
+      "check": "unit",
+      "command": "node --test --test-name-pattern='^subc help config prints the same help as subc config help$' test/cli-help.test.js",
+      "must_fail_before": true,
+      "source": "ticket"
+    },
+    {
+      "id": "A3",
+      "ears": "WHEN a user asks help for a coding agent THE system SHALL keep printing that agent's help, including the open-code alias of opencode named in the ticket.",
+      "kind": "no-change",
+      "example": {
+        "given": "subc help open-code and subc open-code help",
+        "expect": "both print the OpenCode + Subconscious help and exit 0, unchanged from the base"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes50-probe.js\" bin/cli.js A3",
+      "must_fail_before": false,
+      "source": "ticket"
+    },
+    {
+      "id": "A4",
+      "ears": "WHEN a user runs the other help special cases THE system SHALL keep their current behavior.",
+      "kind": "no-change",
+      "example": {
+        "given": "subc help cursor; subc help t3; bare subc help",
+        "expect": "cursor prints the retired notice and exits 1; t3 and bare help print their help and exit 0 — all unchanged from the base"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes50-probe.js\" bin/cli.js A4",
+      "must_fail_before": false,
+      "source": "ticket"
+    },
+    {
+      "id": "A5",
+      "ears": "WHEN a user asks help for another built-in command THE system SHALL keep the pre-fix behavior, because the author limited this fix to config.",
+      "kind": "no-change",
+      "example": {
+        "given": "subc help whoami",
+        "expect": "exit 1 with `Unknown coding agent: whoami` on stderr, identical on base and candidate"
+      },
+      "check": "e2e",
+      "command": "node \"$TF_CHECK_DIR/tes50-probe.js\" bin/cli.js A5",
+      "must_fail_before": false,
+      "source": "author"
+    }
+  ],
+  "slices": [
+    {
+      "id": "S1",
+      "does": "Route `subc help config` to printConfigHelp, add the test/cli-help.test.js regression test, and carry the contract.",
+      "assertions": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "check": "node \"$TF_CHECK_DIR/tes50-probe.js\" bin/cli.js A1 && node --test --test-name-pattern='^subc help config prints the same help as subc config help$' test/cli-help.test.js"
+    }
+  ],
+  "open_decisions": []
+}
