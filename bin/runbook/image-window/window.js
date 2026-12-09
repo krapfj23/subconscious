@@ -135,6 +135,28 @@ export function windowFetch(fetchFn) {
       return fetchFn(input, init);
     }
     if (!windowed) return fetchFn(input, init);
+    // The trimmed body is shorter, so a Content-Length the caller set for the
+    // original one now disagrees with it and Node's fetch refuses to send the
+    // request. Drop the stale length and let fetch recompute it from the new
+    // body. That takes a clone, so the caller's headers stay as they were; a
+    // Request input's headers — which init.headers replaces wholesale — can
+    // carry the stale length too.
+    const originalHeaders =
+      init.headers ??
+      (typeof Request === 'function' && input instanceof Request
+        ? input.headers
+        : undefined);
+    if (originalHeaders) {
+      const headers = new Headers(originalHeaders);
+      if (headers.has('content-length')) {
+        headers.delete('content-length');
+        return fetchFn(input, {
+          ...init,
+          headers,
+          body: JSON.stringify(windowed),
+        });
+      }
+    }
     return fetchFn(input, { ...init, body: JSON.stringify(windowed) });
   };
 }
