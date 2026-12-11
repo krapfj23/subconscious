@@ -1,0 +1,72 @@
+schemaVersion: contract/v0
+ticket: TES-53
+size: lite
+goal: An over-cap JSON screenshot request with an explicit Content-Length, sent through the image-window fetch wrapper with Node's native fetch, reaches its recipient, which sees the Content-Length of the trimmed body it actually receives.
+scope:
+  in:
+    - Content-Length handling of requests windowFetch in bin/runbook/image-window/window.js trims
+    - Header forms the wrapper must correct, covering plain objects, header pair arrays, Headers instances, and headers inherited from a Request input
+    - Preservation of unrelated headers, of caller-owned header containers and Request inputs, and of the exact identity of requests the wrapper does not trim
+  out:
+    - Trimming rules, which images are dropped, the label, and the count and byte limits
+    - The OpenCode plugin's own Request rebuild in bin/runbook/opencode/plugin/server.ts
+    - Behavior for non-JSON bodies, non-subconscious models, and requests without an explicit Content-Length
+no_change:
+  - Requests the wrapper does not trim pass through with the caller's exact init
+  - Unrelated headers (e.g. Authorization) survive trimming
+  - Caller-owned header containers, headers, and Request objects are never mutated
+files_likely_touched:
+  - .factory/contract.yaml
+  - bin/runbook/image-window/window.js
+  - test/image-window-content-length.test.js
+assertions:
+  - id: A1
+    ears: WHEN an over-cap UTF-8 JSON screenshot request with an explicit Content-Length of the original body is POSTed through windowFetch wrapping Node's native fetch to a loopback HTTP server THE system SHALL deliver the trimmed body so the recipient sees a Content-Length equal to the byte length it received.
+    kind: behavior
+    example:
+      given: node "$TF_CHECK_DIR/regression.js" bin/runbook/image-window/window.js from the checkout root on the pinned revision
+      expect: the loopback server receives the request, the Content-Length it sees equals the bytes of the trimmed JSON body it received, and the body holds the newest MAX_IMAGES screenshots with the oldest replaced by the label and the UTF-8 text unchanged
+    check: e2e
+    command: node "$TF_CHECK_DIR/regression.js" bin/runbook/image-window/window.js
+    must_fail_before: true
+    source: ticket
+  - id: A2
+    ears: WHEN the wrapper trims a request whose headers carry Content-Length, whether as a plain object, a header pair array, or a Headers instance THE system SHALL send it without Content-Length, preserve the unrelated headers, and leave the caller's header container unchanged.
+    kind: behavior
+    example:
+      given: an over-cap JSON body with headers carrying Content-Length of the original body and Authorization
+      expect: the fetch the wrapper calls receives headers without content-length and with authorization intact, and the caller's headers still hold their content-length
+    check: unit
+    command: node --test --test-name-pattern='^trimming drops the stale content length from every header form and preserves the rest$' test/image-window-content-length.test.js
+    must_fail_before: true
+    source: ticket
+  - id: A3
+    ears: WHEN the wrapper trims a request whose Content-Length and other headers are inherited from a Request input THE system SHALL send it without the stale length, keep the other inherited headers, and leave the Request unconsumed and unchanged.
+    kind: behavior
+    example:
+      given: a POST Request carrying Content-Length of the original body and Authorization, sent through the wrapper with init.body set to the same body
+      expect: the fetch the wrapper calls receives headers without content-length and with authorization, and the caller's Request still has its content-length and bodyUsed false
+    check: unit
+    command: node --test --test-name-pattern='^trimming drops the stale content length inherited from a Request input$' test/image-window-content-length.test.js
+    must_fail_before: true
+    source: ticket
+  - id: A4
+    ears: WHEN the wrapper does not trim a request THE system SHALL pass the caller's init through unchanged.
+    kind: no-change
+    example:
+      given: an at-cap JSON body with headers including Content-Length and Authorization
+      expect: the fetch the wrapper calls receives the exact same init object, headers included
+    check: unit
+    command: node --test --test-name-pattern='^a request the wrapper does not trim keeps its exact identity$' test/image-window-content-length.test.js
+    must_fail_before: false
+    source: ticket
+slices:
+  - id: S1
+    does: Discard the stale Content-Length when the image window trims a request, cloning headers only when a length is present, across every header form including Request-inherited headers, and prove delivery with a loopback native-fetch round trip.
+    assertions:
+      - A1
+      - A2
+      - A3
+      - A4
+    check: node --test test/image-window-content-length.test.js
+open_decisions: []
