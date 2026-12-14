@@ -21,7 +21,8 @@
  *   FACTORY_REGRESSION <id> PASS  + exit 0  the expected round trip
  *   anything else                  + exit 2  setup failure or unexpected
  */
-import { execFileSync, spawnSync } from 'node:child_process';import fs from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -75,17 +76,46 @@ const cleanup = () => {
 process.on('exit', cleanup);
 
 try {
-  // The candidate revision, not the working tree. The tarball goes
-  // straight to a file: it can be larger than spawnSync's buffer.
-  const tar = fs.openSync(path.join(stage, 'repo.tar'), 'w');
+  // The candidate revision, not the working tree. Some harnesses hand the
+  // probe a tree export instead of a git checkout, so when git cannot
+  // archive HEAD, fall back to packing the tree itself minus git metadata
+  // and installed dependencies — in a clean checkout of the revision the
+  // two are the same tree. The tarball goes straight to a file: it can be
+  // larger than spawnSync's buffer.
+  const tarPath = path.join(stage, 'repo.tar');
+  const pack = (command, args) => {
+    const tar = fs.openSync(tarPath, 'w');
+    try {
+      execFileSync(command, args, { stdio: ['ignore', tar, 'ignore'] });
+    } finally {
+      fs.closeSync(tar);
+    }
+  };
+  let packedFromGit = true;
   try {
-    execFileSync('git', ['-C', repoRoot, 'archive', '--format=tar', 'HEAD'], {
-      stdio: ['ignore', tar, 'ignore'],
-    });
-  } finally {
-    fs.closeSync(tar);
+    pack('git', ['-C', repoRoot, 'archive', '--format=tar', 'HEAD']);
+  } catch {
+    packedFromGit = false;
+    pack('tar', [
+      '-C',
+      repoRoot,
+      '--exclude=.git',
+      '--exclude=node_modules',
+      '-cf',
+      '-',
+      '.',
+    ]);
   }
-  mustRun('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], 'reading the revision');
+  if (packedFromGit) {
+    const revision = run('git', ['-C', repoRoot, 'rev-parse', 'HEAD']);
+    console.error(
+      `roundtrip: packed revision ${revision.stdout?.trim() || 'HEAD'} of ${repoRoot}`,
+    );
+  } else {
+    console.error(
+      `roundtrip: packed the working tree of ${repoRoot} (git could not archive HEAD there)`,
+    );
+  }
 
   mustRun('docker', ['info'], 'asking Docker');
   mustRun(
