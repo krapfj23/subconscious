@@ -601,9 +601,21 @@ test('OpenCode gets the key only as SUBCONSCIOUS_API_KEY', async () => {
 
 test('the OpenCode key setting is not OPENCODE_API_KEY, from the env or the profile', async () => {
   const opencode = agentById('opencode');
-  const previous = process.env.OPENCODE_API_KEY;
   // A user's own opencode.ai key in the shell is not a Subconscious key.
+  // The Subconscious key names are stashed as well: they win over the
+  // profile by design, so a key in the caller's own shell would both
+  // satisfy the assertions and leak into the failure output.
+  const stashed = [
+    'OPENCODE_API_KEY',
+    'SUBC_OPENCODE_API_KEY',
+    'SUBCONSCIOUS_API_KEY',
+  ];
+  const previous = Object.fromEntries(
+    stashed.map((name) => [name, process.env[name]]),
+  );
   process.env.OPENCODE_API_KEY = 'opencode-ai-key';
+  delete process.env.SUBC_OPENCODE_API_KEY;
+  delete process.env.SUBCONSCIOUS_API_KEY;
   const keyFor = async (values) =>
     (
       await getAgentApiKey(
@@ -615,7 +627,9 @@ test('the OpenCode key setting is not OPENCODE_API_KEY, from the env or the prof
     assert.equal(await keyFor({ OPENCODE_API_KEY: 'old-key' }), 'shared');
     assert.equal(await keyFor({ SUBC_OPENCODE_API_KEY: 'new-key' }), 'new-key');
   } finally {
-    if (previous === undefined) delete process.env.OPENCODE_API_KEY;
-    else process.env.OPENCODE_API_KEY = previous;
+    for (const name of stashed) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
   }
 });
