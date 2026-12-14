@@ -75,6 +75,7 @@ export function buildOpenCodeConfig({
   context,
   output,
   entries = [],
+  plugins = true,
 }) {
   return {
     $schema: 'https://opencode.ai/config.json',
@@ -82,8 +83,10 @@ export function buildOpenCodeConfig({
     // opencode.ai models and any local Ollama models next to the catalog.
     enabled_providers: [OPENCODE_PROVIDER_ID],
     disabled_providers: ['subconscious-cli'],
-    // Trims each request to the newest images before upload.
-    plugins: [OPENCODE_PLUGIN_DIR],
+    // Trims each request to the newest images before upload. OpenCode 2.x
+    // loads plugins from directories by path; 1.x rejects the key in its
+    // config parse, so only a 2.x launch carries it (plugins: false).
+    ...(plugins ? { plugins: [OPENCODE_PLUGIN_DIR] } : {}),
     provider: {
       [OPENCODE_PROVIDER_ID]: {
         npm: '@ai-sdk/openai-compatible',
@@ -103,8 +106,13 @@ export function buildOpenCodeConfig({
   };
 }
 
-/** The launch config for the env subc passes to OpenCode. */
-export function openCodeConfigFromEnv(env) {
+/**
+ * The launch config for the env subc passes to OpenCode. `plugins` is the
+ * v2 plugin directory OpenCode 2.x loads; pass false for OpenCode 1.x,
+ * whose config parse rejects the key outright and exits before any
+ * request reaches the provider.
+ */
+export function openCodeConfigFromEnv(env, { plugins = true } = {}) {
   return buildOpenCodeConfig({
     baseUrl: String(env.GATEWAY_URL ?? '').replace(/\/+$/, ''),
     model: env.MODEL,
@@ -115,5 +123,6 @@ export function openCodeConfigFromEnv(env) {
     ),
     output: positiveInteger(env.OPENCODE_OUTPUT_LIMIT, 'OPENCODE_OUTPUT_LIMIT'),
     entries: catalogEntriesFromMetadata(env.SUBC_MODEL_METADATA),
+    plugins,
   });
 }
