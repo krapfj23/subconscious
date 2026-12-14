@@ -228,27 +228,51 @@ test('OpenCode model display names are capitalized from the id', () => {
 });
 
 // OpenCode resends every screenshot each turn; the plugin trims the upload to
-// the newest images. Loaded from a directory by path, nothing written.
+// the newest images. Loaded from a directory by path, nothing written. A 2.x
+// launch keeps the plugin in its config and never sees the 1.x swap
+// variable subc carries for run.sh.
 test('OpenCode launch loads the Subconscious plugin directory', async () => {
-  const result = runSync(
-    launchCommand('opencode', {
-      env: {
-        ...process.env,
-        PATH: `${testDir}:${process.env.PATH}`,
-        GATEWAY_URL: 'https://gateway.example',
-        API_KEY: 'sk-test',
-        MODEL: 'subconscious/deepseek-v4.1-flash-marathon',
-      },
-    }),
-  );
-  assert.equal(result.status, 0, result.stderr);
-  const config = JSON.parse(result.stdout);
-  assert.equal(config.plugins.length, 1);
-  assert.match(config.plugins[0], /opencode\/plugin$/);
-  // OpenCode 2.x loads plugins from directories and skips single files.
-  const stat = await fs.stat(config.plugins[0]);
-  assert.ok(stat.isDirectory());
-  await fs.access(path.join(config.plugins[0], 'server.ts'));
+  const dir = await fs.mkdtemp(path.join(testDir, 'opencode-plugin-'));
+  try {
+    await fs.writeFile(
+      path.join(dir, 'opencode'),
+      '#!/bin/sh\n' +
+        'if [ "$1" = "--help" ]; then\n' +
+        "  printf '%s\\n' '  --standalone  Do not use the shared service'\n" +
+        '  exit 0\n' +
+        'fi\n' +
+        'printf \'%s\\n\' "$OPENCODE_CONFIG_CONTENT"\n' +
+        `if [ -n "\${SUBC_OPENCODE_CONFIG_NO_PLUGINS:-}" ]; then\n` +
+        "  printf '%s\\n' 'swapvar=set'\n" +
+        'else\n' +
+        "  printf '%s\\n' 'swapvar=unset'\n" +
+        'fi\n',
+      { mode: 0o755 },
+    );
+    const result = runSync(
+      launchCommand('opencode', {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          GATEWAY_URL: 'https://gateway.example',
+          API_KEY: 'sk-test',
+          MODEL: 'subconscious/deepseek-v4.1-flash-marathon',
+        },
+      }),
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const [config, swapvar] = result.stdout.trim().split('\n');
+    assert.equal(swapvar, 'swapvar=unset');
+    const parsed = JSON.parse(config);
+    assert.equal(parsed.plugins.length, 1);
+    assert.match(parsed.plugins[0], /opencode\/plugin$/);
+    // OpenCode 2.x loads plugins from directories and skips single files.
+    const stat = await fs.stat(parsed.plugins[0]);
+    assert.ok(stat.isDirectory());
+    await fs.access(path.join(parsed.plugins[0], 'server.ts'));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 // OpenCode's long-lived background service keeps the model registry it started
@@ -361,6 +385,89 @@ test('OpenCode whose help lists no --standalone launches bare', async () => {
   }
 });
 
+// OpenCode 1.x rejects the config's plugins key the same way it rejects the
+// --standalone flag: its config parse exits 1 before any request reaches
+// the provider. The probe that decides the flag decides the config too:
+// a binary that answers help without the flag launches with the
+// plugin-less config subc ships for it.
+test('OpenCode whose help lists no --standalone gets a config without the plugins key', async () => {
+  const dir = await fs.mkdtemp(path.join(testDir, 'opencode-no-plugins-'));
+  try {
+    const captured = path.join(dir, 'argv.txt');
+    await fs.writeFile(
+      path.join(dir, 'opencode'),
+      '#!/bin/sh\n' +
+        'if [ "$1" = "--help" ]; then\n' +
+        "  printf '%s\\n' 'Usage: opencode [OPTIONS] [COMMAND]'\n" +
+        '  exit 0\n' +
+        'fi\n' +
+        '[ -n "$CAPTURED_ARGS" ] && : > "$CAPTURED_ARGS"\n' +
+        'for arg in "$@"; do\n' +
+        '  [ -n "$CAPTURED_ARGS" ] && printf \'%s\\n\' "$arg" >> "$CAPTURED_ARGS"\n' +
+        'done\n' +
+        // The config subc handed this launch, then whether the swap
+        // variable survived into the agent env (it must not).
+        'printf \'%s\\n\' "$OPENCODE_CONFIG_CONTENT"\n' +
+        `if [ -n "\${SUBC_OPENCODE_CONFIG_NO_PLUGINS:-}" ]; then\n` +
+        "  printf '%s\\n' 'swapvar=set'\n" +
+        'else\n' +
+        "  printf '%s\\n' 'swapvar=unset'\n" +
+        'fi\n',
+      { mode: 0o755 },
+    );
+    const baseEnv = {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      GATEWAY_URL: 'https://gateway.example',
+      API_KEY: 'sk-test',
+      MODEL: 'subconscious/glm-5.3-marathon',
+      CAPTURED_ARGS: captured,
+    };
+    const launched = async (args, prompt) => {
+      const result = runSync(
+        launchCommand('opencode', { env: baseEnv, args, prompt }),
+      );
+      assert.equal(result.status, 0, result.stderr);
+      const [config, swapvar] = result.stdout.trim().split('\n');
+      assert.equal(swapvar, 'swapvar=unset');
+      return {
+        argv: (await fs.readFile(captured, 'utf8')).split('\n').slice(0, -1),
+        config: JSON.parse(config),
+      };
+    };
+
+    // The headless template and the TUI both launch bare and carry no
+    // plugins key for this binary.
+    const headless = await launched([], 'summarize');
+    assert.deepEqual(headless.argv, ['run']);
+    assert.equal('plugins' in headless.config, false);
+    const tui = await launched([]);
+    assert.deepEqual(tui.argv, []);
+    assert.equal('plugins' in tui.config, false);
+    // Everything else the launch needs is still in the swapped config.
+    assert.equal(
+      tui.config.model,
+      `${OPENCODE_PROVIDER_ID}/subconscious/glm-5.3-marathon`,
+    );
+    assert.equal(
+      tui.config.provider[OPENCODE_PROVIDER_ID].options.modelsDiscovery.enabled,
+      false,
+    );
+    // An explicit --standalone or --server is the caller's own server
+    // choice and keeps the full config, plugins included.
+    assert.deepEqual((await launched(['--standalone'])).argv, ['--standalone']);
+    const explicit = await launched(['--server', 'http://x']);
+    assert.deepEqual(explicit.argv, ['--server', 'http://x']);
+    assert.equal(explicit.config.plugins.length, 1);
+    // Diagnostic subcommands pass through untouched, full config and all.
+    const models = await launched(['models']);
+    assert.deepEqual(models.argv, ['models']);
+    assert.equal(models.config.plugins.length, 1);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 // A probe that cannot ask the binary at all must not silently read as
 // "no flag": the launch still stays bare - a flag the binary's parse may
 // not define is the reported OpenCode 1.x failure - but the degraded launch
@@ -402,17 +509,30 @@ test('OpenCode whose --help fails launches bare with a warning', async () => {
         result.stderr,
         /subc: could not ask opencode about --standalone/,
       );
-      return (await fs.readFile(captured, 'utf8')).split('\n').slice(0, -1);
+      return {
+        argv: (await fs.readFile(captured, 'utf8')).split('\n').slice(0, -1),
+        config: JSON.parse(result.stdout),
+      };
     };
 
     // Every form that would carry the subc-added flag stays bare and
     // warns: the TUI, subc's own headless template, a run pass-through.
-    assert.deepEqual(await launched([]), []);
-    assert.deepEqual(await launched([], 'summarize'), ['run']);
-    assert.deepEqual(await launched(['run', 'fix it']), ['run', 'fix it']);
+    // Each also carries the config without the plugins key, because a
+    // binary whose help cannot be asked may be the 1.x parse that rejects
+    // the key outright.
+    const tui = await launched([]);
+    assert.deepEqual(tui.argv, []);
+    assert.equal('plugins' in tui.config, false);
+    const headless = await launched([], 'summarize');
+    assert.deepEqual(headless.argv, ['run']);
+    assert.equal('plugins' in headless.config, false);
+    const run = await launched(['run', 'fix it']);
+    assert.deepEqual(run.argv, ['run', 'fix it']);
+    assert.equal('plugins' in run.config, false);
     // Where the gate never runs, the caller's own words pass through with
     // no warning: an explicit --standalone is the caller's own choice, and
-    // a subcommand takes no --standalone at the root position.
+    // a subcommand takes no --standalone at the root position. Both keep
+    // the full config, plugins included.
     for (const args of [['--standalone'], ['models']]) {
       const result = runSync(launchCommand('opencode', { env: baseEnv, args }));
       assert.equal(result.status, 0, result.stderr);
@@ -421,6 +541,7 @@ test('OpenCode whose --help fails launches bare with a warning', async () => {
         (await fs.readFile(captured, 'utf8')).split('\n').slice(0, -1),
         args,
       );
+      assert.equal(JSON.parse(result.stdout).plugins.length, 1);
     }
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
@@ -480,9 +601,21 @@ test('OpenCode gets the key only as SUBCONSCIOUS_API_KEY', async () => {
 
 test('the OpenCode key setting is not OPENCODE_API_KEY, from the env or the profile', async () => {
   const opencode = agentById('opencode');
-  const previous = process.env.OPENCODE_API_KEY;
   // A user's own opencode.ai key in the shell is not a Subconscious key.
+  // The Subconscious key names are stashed as well: they win over the
+  // profile by design, so a key in the caller's own shell would both
+  // satisfy the assertions and leak into the failure output.
+  const stashed = [
+    'OPENCODE_API_KEY',
+    'SUBC_OPENCODE_API_KEY',
+    'SUBCONSCIOUS_API_KEY',
+  ];
+  const previous = Object.fromEntries(
+    stashed.map((name) => [name, process.env[name]]),
+  );
   process.env.OPENCODE_API_KEY = 'opencode-ai-key';
+  delete process.env.SUBC_OPENCODE_API_KEY;
+  delete process.env.SUBCONSCIOUS_API_KEY;
   const keyFor = async (values) =>
     (
       await getAgentApiKey(
@@ -494,7 +627,9 @@ test('the OpenCode key setting is not OPENCODE_API_KEY, from the env or the prof
     assert.equal(await keyFor({ OPENCODE_API_KEY: 'old-key' }), 'shared');
     assert.equal(await keyFor({ SUBC_OPENCODE_API_KEY: 'new-key' }), 'new-key');
   } finally {
-    if (previous === undefined) delete process.env.OPENCODE_API_KEY;
-    else process.env.OPENCODE_API_KEY = previous;
+    for (const name of stashed) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
   }
 });

@@ -19,6 +19,10 @@ function tokensFor(agent, env, extra) {
     // Left for the runbook, which writes the file and substitutes its path.
     tempFile: '{tempFile}',
     opencodeConfig: () => JSON.stringify(openCodeConfigFromEnv(env)),
+    // The same config without the plugins key, for the OpenCode 1.x launch:
+    // run.sh swaps it in when the installed opencode takes no --standalone.
+    opencodeConfigNoPlugins: () =>
+      JSON.stringify(openCodeConfigFromEnv(env, { plugins: false })),
     ...extra,
   };
 }

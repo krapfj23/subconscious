@@ -13,9 +13,11 @@
 #
 # OpenCode 1.x has no --standalone at all: it has no shared service to stay
 # off of, and a flag its argv parse does not define makes it print its own
-# help and exit 1 before any TUI draws. So the flag is gated on the installed
-# binary (standalone_supported below): pass it when the binary's own help
-# lists it, launch bare otherwise.
+# help and exit 1 before any TUI draws. The same parse rejects the config's
+# `plugins` key outright, so the same probe decides both: pass the flag and
+# keep the plugin directory in the config when the binary's own help lists
+# the flag, and launch bare with the plugin-less config otherwise. subc
+# ships both config variants; this script only picks between them.
 #
 # The flag's place depends on the command: `opencode run --standalone ...`
 # for the run subcommand, `opencode --standalone ...` for the TUI. opencode's
@@ -81,14 +83,21 @@ argv=("$@")
 first="${argv[1]:-}"
 
 if ! standalone_requested "${argv[@]:1}"; then
-  if [[ "$first" == "run" ]]; then
+  if [[ "$first" == "run" ]] || ! is_subcommand "$first"; then
     if standalone_supported; then
-      argv=("opencode" "run" "--standalone" "${argv[@]:2}")
-    fi
-  elif ! is_subcommand "$first"; then
-    # The TUI: no subcommand word, so the flag belongs to the root command.
-    if standalone_supported; then
-      argv=("opencode" "--standalone" "${argv[@]:1}")
+      if [[ "$first" == "run" ]]; then
+        argv=("opencode" "run" "--standalone" "${argv[@]:2}")
+      else
+        # The TUI: no subcommand word, so the flag belongs to the root command.
+        argv=("opencode" "--standalone" "${argv[@]:1}")
+      fi
+    elif [[ -n "${SUBC_OPENCODE_CONFIG_NO_PLUGINS:-}" ]]; then
+      # OpenCode 1.x (or a probe that could not ask): launch bare, and swap
+      # in the config without the plugins key, which the same parse rejects
+      # the way it rejects the flag. An explicit --standalone or --server
+      # never reaches here, so the caller's server keeps the full config.
+      OPENCODE_CONFIG_CONTENT="$SUBC_OPENCODE_CONFIG_NO_PLUGINS"
+      export OPENCODE_CONFIG_CONTENT
     fi
   fi
 fi

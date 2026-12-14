@@ -40,6 +40,8 @@ export const MANIFEST_TOKENS = {
   '{tmp}': 'System temporary directory.',
   '{opencodeConfig}':
     'The OpenCode config document shown in the env-json config entry.',
+  '{opencodeConfigNoPlugins}':
+    'The same OpenCode config without the plugins key, shown in the SUBC_OPENCODE_CONFIG_NO_PLUGINS env entry. run.sh swaps it in for an OpenCode whose help lists no --standalone.',
   '{claudeSettings}': 'JSON document described by the --settings config entry.',
   '{target}':
     'Release target triple, one of install.targets or install.windows_targets.',
@@ -110,12 +112,17 @@ function exportedEnv(input, resolve) {
 
 function envEntries(agent, resolve) {
   const inputs = agentInputs(agent).filter((input) => input.export);
+  // Config-document tokens stay as tokens: the manifest documents the shape,
+  // and openCodeConfigDocument shows the real fields once per harness.
+  const documentTokens = new Set([
+    '{opencodeConfig}',
+    '{opencodeConfigNoPlugins}',
+  ]);
   const own = agent.env.map((entry) => ({
     ...entry,
-    value:
-      entry.value === '{opencodeConfig}'
-        ? entry.value
-        : String(resolve(entry.value)),
+    value: documentTokens.has(entry.value)
+      ? entry.value
+      : String(resolve(entry.value)),
     override: entry.override || [],
   }));
   const launcher =

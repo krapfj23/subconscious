@@ -1,0 +1,100 @@
+schemaVersion: contract/v0
+ticket: "TES-58"
+size: lite
+goal: "A headless prompt sent through subc reaches a loopback provider and its reply reaches the caller on both OpenCode 1.2.27 and 2.4.4; the newer client keeps its private-server launch and its plugin config."
+problem: "subc builds OPENCODE_CONFIG_CONTENT with a plugins key for every launch. OpenCode 1.2.27 rejects the key (Configuration is invalid at OPENCODE_CONFIG_CONTENT, Unrecognized key: \"plugins\") and exits 1 before any request; OpenCode 2.4.4 accepts it. Observed on the pinned base 8f791b531466e24d4459b678f79424376c80b27e in a disposable Linux container with HML_DISPOSABLE_BOX=1: opencode-ai@1.2.27 exits 1 with that error before the loopback provider logs any request, while the same config without the plugins key completes the round trip on 1.2.27, and @opencode/cli@2.4.4 completes it with the plugins key present."
+scope:
+  in:
+    - "The per-launch OpenCode config subc builds (OPENCODE_CONFIG_CONTENT in bin/opencode-provider.js)"
+    - "The run.sh branch that already decides --standalone by asking the installed opencode --help"
+    - "What run.sh leaves in the agent env before exec (bin/runbook/lib.sh)"
+  out:
+    - "Diagnostic subcommand pass-through (subc opencode models and friends), which run.sh passes through untouched by design"
+    - "T3 Code opencode serve launches (bin/t3-launch.js)"
+    - "Windows OpenCode launches (bin/windows/), where headless is not offered for OpenCode"
+no_change:
+  - "Gateway URL, API key, and model fields of the launch config"
+  - "The OpenCode install package and version pins in agent.json"
+  - "Profile and project settings"
+  - "The plugin directory and its v2 plugin (bin/runbook/opencode/plugin)"
+files_likely_touched:
+  - bin/opencode-provider.js
+  - bin/agent-launch.js
+  - bin/runbook/opencode/agent.json
+  - bin/runbook/opencode/run.sh
+  - bin/runbook/lib.sh
+  - bin/harness-manifest.js
+  - test/opencode-runbook.test.js
+  - .factory/contract.yaml
+  - .factory/checks/roundtrip.js
+assertions:
+  - id: A1
+    ears: WHEN a user sends a headless prompt through subc with OpenCode 1.2.27 installed THE system SHALL deliver the prompt to a loopback provider and the provider reply to the caller.
+    kind: behavior
+    example:
+      given: "node bin/cli.js opencode headless 'Reply with the single word TES58ROUNDTRIP.' with opencode-ai@1.2.27 installed in a disposable Linux container (HML_DISPOSABLE_BOX=1) against a loopback provider"
+      expect: "exit 0, the reply on stdout, and the prompt recorded by the provider; the probe prints FACTORY_REGRESSION A1 PASS and exits 0, or prints FACTORY_REGRESSION A1 FAIL and exits 1 for the reported symptom"
+    check: e2e
+    command: node .factory/checks/roundtrip.js bin/cli.js opencode-ai@1.2.27 A1
+    must_fail_before: true
+    source: ticket
+  - id: A2
+    ears: WHEN a user sends the same headless prompt through subc with OpenCode 2.4.4 installed THE system SHALL still deliver the prompt and reply on the newer client.
+    kind: behavior
+    example:
+      given: "the same probe with @opencode/cli@2.4.4 installed instead"
+      expect: "exit 0, the reply on stdout, and the prompt recorded by the provider (FACTORY_REGRESSION A2 PASS)"
+    check: e2e
+    command: node .factory/checks/roundtrip.js bin/cli.js @opencode/cli@2.4.4 A2
+    must_fail_before: false
+    source: ticket
+  - id: A3
+    ears: WHEN subc launches an OpenCode whose own --help lists no --standalone THE system SHALL hand it a launch config with no plugins key, add no --standalone to its argv, and leave no swap variable in its env.
+    kind: behavior
+    example:
+      given: "an opencode stub whose --help succeeds and lists no --standalone, launched by subc opencode headless"
+      expect: "the stub's OPENCODE_CONFIG_CONTENT parses as JSON with no plugins key, its argv carries no --standalone, and SUBC_OPENCODE_CONFIG_NO_PLUGINS is unset in its env"
+    check: e2e
+    command: node --test --test-name-pattern='^OpenCode whose help lists no --standalone gets a config without the plugins key$' test/opencode-runbook.test.js
+    must_fail_before: true
+    source: ticket
+  - id: A4
+    ears: WHEN subc launches an OpenCode whose own --help lists --standalone THE system SHALL keep the plugin directory in its config, keep passing --standalone, and leave no swap variable in its env.
+    kind: behavior
+    example:
+      given: "an opencode stub whose --help lists --standalone, as OpenCode 2.x answers"
+      expect: "the stub's OPENCODE_CONFIG_CONTENT keeps plugins[0] pointing at the shipped plugin directory, and SUBC_OPENCODE_CONFIG_NO_PLUGINS is unset in its env; the existing private-server test keeps passing --standalone"
+    check: e2e
+    command: node --test --test-name-pattern='^OpenCode launch loads the Subconscious plugin directory$|^OpenCode always launches on a private server$' test/opencode-runbook.test.js
+    must_fail_before: false
+    source: ticket
+  - id: A5
+    ears: WHEN the --standalone probe cannot ask the installed OpenCode about the flag THE system SHALL launch bare, warn on stderr, and hand the binary the config with no plugins key.
+    kind: behavior
+    example:
+      given: "an opencode stub whose --help exits nonzero"
+      expect: "the launch stays bare with the existing warning, and the stub's OPENCODE_CONFIG_CONTENT has no plugins key"
+    check: e2e
+    command: node --test --test-name-pattern='^OpenCode whose --help fails launches bare with a warning$' test/opencode-runbook.test.js
+    must_fail_before: true
+    source: ticket
+  - id: A6
+    ears: WHEN a caller explicitly passes --standalone or --server to an OpenCode launch THE system SHALL pass the argv through untouched and keep the full config with the plugins key.
+    kind: behavior
+    example:
+      given: "an opencode stub whose --help lists no --standalone, launched with an explicit --standalone argument"
+      expect: "argv passes through as given and the stub's OPENCODE_CONFIG_CONTENT still contains the plugins key, because an explicit server choice keeps its config"
+    check: e2e
+    command: node --test --test-name-pattern='^OpenCode whose help lists no --standalone gets a config without the plugins key$' test/opencode-runbook.test.js
+    must_fail_before: false
+    source: ticket
+slices:
+  - id: S1
+    does: "Gate the launch config's plugins key on the installed OpenCode, using the same --help probe run.sh already uses for --standalone; stub-level regression tests cover both binaries, the failed probe, and the explicit passthrough."
+    assertions: [A3, A4, A5, A6]
+    check: npm test
+  - id: S2
+    does: "Add the disposable-box round-trip probe that installs each pinned OpenCode and runs the headless prompt through subc against a loopback provider."
+    assertions: [A1, A2]
+    check: node .factory/checks/roundtrip.js bin/cli.js opencode-ai@1.2.27 A1
+open_decisions: []

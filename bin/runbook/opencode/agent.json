@@ -96,6 +96,11 @@
       "description": "Whole OpenCode config for this launch; see the config entry. Nothing is written to disk."
     },
     {
+      "name": "SUBC_OPENCODE_CONFIG_NO_PLUGINS",
+      "value": "{opencodeConfigNoPlugins}",
+      "description": "Runbook-only. The same launch config without the plugins key, for OpenCode 1.x: its config parse rejects the key and exits before any request. run.sh swaps it into OPENCODE_CONFIG_CONTENT when the installed opencode takes no --standalone, and subc_exec unsets it before exec."
+    },
+    {
       "name": "SUBC_OPENCODE_API_KEY",
       "value": "",
       "optional": true,
