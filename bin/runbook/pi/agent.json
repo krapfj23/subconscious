@@ -115,7 +115,7 @@
           "sessionAffinityFormat": "openai-nosession"
         }
       },
-      "description": "Subconscious provider, written by install.sh and merged in; other providers are kept. Mode 600; holds the key in plain text."
+      "description": "Subconscious provider, written by install.sh and merged in; other providers and their fields, such as samplingParamsByThinkingLevel, are kept. Mode 600; holds the key in plain text."
     },
     {
       "kind": "dir",

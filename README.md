@@ -248,7 +248,7 @@ The endpoint must speak the same APIs as the Subconscious gateway: Anthropic Mes
 
 The prompt is always the argument after `headless`, including for `dsh`, which no longer reads a task piped into subc. Where the table says stdin, subc passes the prompt that way so it reaches the agent unchanged even when it starts with `-` or `@`. On Windows only `dsh` supports headless runs.
 
-The exit status is the agent's own. Pi 1.0.1 exits 1 when the model request fails in its default text output, but 0 with `--mode json`, so check its JSON output for errors. Pi also trims whitespace around a prompt it reads from stdin.
+The exit status is the agent's own. Pi 1.0.2 exits 1 when the model request fails in its default text output, but 0 with `--mode json`, so check its JSON output for errors. Pi also trims whitespace around a prompt it reads from stdin. Pi 1.0.2 honors `samplingParamsByThinkingLevel` on OpenAI-compatible providers configured in `models.json`; subc-generated Subconscious entries omit that field, and subc's merge keeps other providers and their fields.
 
 A blank prompt, and `-h` or `--help` anywhere in a headless run, are refused so a scripted run never reports success without doing the task.
 
