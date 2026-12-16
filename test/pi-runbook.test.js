@@ -137,6 +137,10 @@ test('Pi install writes the provider and image window, and nothing for compactio
     sendSessionAffinityHeaders: true,
     sessionAffinityFormat: 'openai-nosession',
   });
+  assert.equal(
+    (await fs.stat(path.join(dir, 'models.json'))).mode & 0o777,
+    0o600,
+  );
 });
 
 test('Pi install over an old install removes the compaction files and keeps the user', async () => {
@@ -156,6 +160,50 @@ test('Pi install over an old install removes the compaction files and keeps the 
     await fs.readFile(path.join(dir, 'models.json'), 'utf8'),
   );
   assert.deepEqual(Object.keys(providers).sort(), ['other', 'subconscious']);
+});
+
+test('Pi install keeps foreign providers and samplingParamsByThinkingLevel with mode 600', async () => {
+  const dir = path.join(testDir, 'pi-foreign');
+  await fs.mkdir(dir, { recursive: true });
+  const foreign = {
+    baseUrl: 'https://foreign.example/v1',
+    api: 'openai-completions',
+    apiKey: 'sk-foreign-synthetic',
+    samplingParamsByThinkingLevel: {
+      off: { temperature: 0.11 },
+      high: { temperature: 0.42, top_p: 0.77 },
+    },
+    models: [{ id: 'foreign/model-1', reasoning: true }],
+  };
+  const keep = { models: [{ id: 'keep/model-1' }] };
+  const modelsPath = path.join(dir, 'models.json');
+  await fs.writeFile(
+    modelsPath,
+    `${JSON.stringify({ providers: { foreign, keep } }, null, 2)}\n`,
+  );
+  await fs.chmod(modelsPath, 0o644);
+  const result = piSetup(dir, 'install');
+  assert.equal(result.status, 0, result.stderr);
+  const { providers } = JSON.parse(await fs.readFile(modelsPath, 'utf8'));
+  assert.deepEqual(providers.foreign, foreign);
+  assert.deepEqual(providers.keep, keep);
+  assert.deepEqual(providers.subconscious.headers, {
+    'x-subconscious-client': 'pi',
+  });
+  assert.equal(providers.subconscious.models.length, 1);
+  assert.equal(
+    'samplingParamsByThinkingLevel' in providers.subconscious,
+    false,
+  );
+  assert.equal(
+    'samplingParamsByThinkingLevel' in providers.subconscious.models[0],
+    false,
+  );
+  assert.deepEqual(providers.subconscious.models[0].compat, {
+    sendSessionAffinityHeaders: true,
+    sessionAffinityFormat: 'openai-nosession',
+  });
+  assert.equal((await fs.stat(modelsPath)).mode & 0o777, 0o600);
 });
 
 test('Pi uninstall removes an old install and keeps the user', async () => {
