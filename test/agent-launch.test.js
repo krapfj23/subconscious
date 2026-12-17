@@ -129,6 +129,25 @@ test('claude-code exports no telemetry to the gateway', () => {
   assert.equal(env.CLAUDE_CODE_ENABLE_TELEMETRY, undefined);
 });
 
+test('claude-code drops an ambient ANTHROPIC_API_KEY from the harness env', () => {
+  const env = resolveAgentEnv(
+    claude,
+    resolveInputs(claude, {
+      ...base,
+      ANTHROPIC_API_KEY: 'sk-ambient-sentinel',
+      CLAUDE_CONFIG_DIR: '/custom/claude',
+    }),
+  );
+  assert.equal('ANTHROPIC_API_KEY' in env, false);
+  assert.equal(env.ANTHROPIC_AUTH_TOKEN, 'sk-shared');
+  assert.equal(env.CLAUDE_CONFIG_DIR, '/custom/claude');
+  const empty = resolveAgentEnv(
+    claude,
+    resolveInputs(claude, { ...base, ANTHROPIC_API_KEY: '' }),
+  );
+  assert.equal('ANTHROPIC_API_KEY' in empty, false);
+});
+
 test('claude-code drops the mutating attribution header, unless the user keeps it', () => {
   const on = resolveAgentEnv(claude, resolveInputs(claude, { ...base }));
   assert.equal(on.CLAUDE_CODE_ATTRIBUTION_HEADER, '0');
@@ -227,6 +246,8 @@ test('every headless agent runs exactly this argv and stdin', () => {
         'claude',
         '--settings',
         base.SUBC_CLAUDE_SETTINGS,
+        '--allowedTools',
+        'Bash(mv *)',
         '--x',
         '-p',
         '--',

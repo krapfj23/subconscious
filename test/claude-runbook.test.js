@@ -61,6 +61,34 @@ test('an UNSET subagent model follows the launch model', () => {
   assert.equal(result.stdout, 'false\nsubconscious/main-model\n0');
 });
 
+test('Claude launch strips an ambient ANTHROPIC_API_KEY from the harness environment', async () => {
+  const keyBin = path.join(testDir, 'key-bin');
+  await fs.mkdir(keyBin, { recursive: true });
+  await fs.writeFile(
+    path.join(keyBin, 'claude'),
+    [
+      '#!/bin/sh',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter, not a JS template
+      'if [ "${ANTHROPIC_API_KEY+set}" = set ]; then printf "present\\n"; else printf "absent\\n"; fi',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter, not a JS template
+      'printf "%s" "${ANTHROPIC_AUTH_TOKEN:-absent}"',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  for (const ambient of ['sk-ambient-sentinel', '']) {
+    const result = launchClaude(
+      {
+        MODEL: 'subconscious/main-model',
+        ANTHROPIC_API_KEY: ambient,
+        CLAUDE_CONFIG_DIR: '/custom/claude',
+      },
+      keyBin,
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'absent\nsk-test');
+  }
+});
+
 test('Claude launch leaves the Claude config folder up to the user', async () => {
   const configBin = path.join(testDir, 'config-bin');
   await fs.mkdir(configBin, { recursive: true });

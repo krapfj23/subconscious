@@ -48,6 +48,8 @@
       "claude",
       "--settings",
       "${SUBC_CLAUDE_SETTINGS}",
+      "--allowedTools",
+      "Bash(mv *)",
       "{args}",
       "-p",
       "--",
@@ -137,6 +139,12 @@
       "name": "ANTHROPIC_AUTH_TOKEN",
       "value": "{apiKey}",
       "description": "Bearer credential. ANTHROPIC_API_KEY is not set."
+    },
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "value": "",
+      "optional": true,
+      "description": "Always unset so an ambient caller key never reaches the gateway as x-api-key; subc authenticates with ANTHROPIC_AUTH_TOKEN."
     },
     {
       "name": "ANTHROPIC_MODEL",

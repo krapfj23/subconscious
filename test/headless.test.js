@@ -255,6 +255,27 @@ function assertHeadlessLaunch(result) {
   assert.doesNotMatch(result.fetched, /registry\.npmjs\.org/);
 }
 
+test('Claude headless passes the mv allow rule and keeps caller arguments', async () => {
+  const result = await runSubc([
+    'claude',
+    'headless',
+    'fix the failing test',
+    '--output-format',
+    'json',
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
+  const argv = await recordedArgv();
+  const allowIndex = argv.indexOf('--allowedTools');
+  assert.ok(allowIndex >= 0, argv.join(' '));
+  assert.equal(argv[allowIndex + 1], 'Bash(mv *)');
+  assert.ok(argv.indexOf('--settings') < allowIndex);
+  assert.ok(allowIndex < argv.indexOf('-p'));
+  assert.deepEqual(argv.slice(-2), ['--', 'fix the failing test']);
+  assert.ok(argv.includes('--output-format'));
+  assert.equal(argv[argv.indexOf('--output-format') + 1], 'json');
+});
+
 test('subc headless keeps stdout clean, skips npm, and leaves args after -- alone', async () => {
   const result = await runSubc([
     'codex',
