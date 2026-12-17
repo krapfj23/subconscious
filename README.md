@@ -98,7 +98,10 @@ Agent help includes launch/install behavior, supported integration options, and
 every relevant profile setting with API keys redacted.
 
 `subc claude` launches the normal `claude` executable with the Subconscious
-gateway environment applied for that process. Arguments pass through as usual:
+gateway environment applied for that process. The gateway credential is passed
+as `ANTHROPIC_AUTH_TOKEN`; `subc claude` unsets any inherited
+`ANTHROPIC_API_KEY`, so an ambient key is never sent as `x-api-key`. Arguments
+pass through as usual:
 
 ```bash
 subc claude --continue
@@ -282,7 +285,7 @@ Each `harnesses.<id>` entry has:
 | `binary` | Executable name, or `null` for IDE integrations. |
 | `launch` | `argv` template, `headless_argv` for `subc <agent> headless` (absent when unsupported), `headless_stdin` when the prompt is passed on stdin instead, `headless_platforms` (`darwin`, `linux`, `win32`) where it works, `resume` and `handoff` argv for `subc sessions`, Codex's `config_flag`, and whether a launch also writes persistent files. |
 | `inputs` | Profile or environment variables subc reads for the agent, with `default`, `flag`, `aliases`, and profile metadata. `export: true` inputs are also passed to the agent and listed in `env`. |
-| `env` | Variables the agent receives: `value`, what it is (`description`), and the `override` variables that win when set. |
+| `env` | Variables the agent receives: `value`, what it is (`description`), the `override` variables that win when set, and `optional: true` entries that are unset when `value` renders empty. |
 | `config` | Files, directories, `-c` overrides (with `condition`), flags, and JSON-in-env. |
 | `capabilities.compaction` | `default`, plus `on`, `off`, and `threshold`, each with the exact knob and whether subc sets it (`set_by_subc`). |
 | `capabilities.mcp` | Whether subc configures MCP, and which transports. |

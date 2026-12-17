@@ -121,6 +121,39 @@ test('env entries take the first set override, else their value', () => {
   assert.equal(env.ANTHROPIC_AUTH_TOKEN, 'sk-claude');
 });
 
+test('claude-code strips an ambient ANTHROPIC_API_KEY', () => {
+  const env = resolveAgentEnv(
+    claude,
+    resolveInputs(claude, { ...base, ANTHROPIC_API_KEY: 'sk-ambient' }),
+  );
+  assert.equal(Object.hasOwn(env, 'ANTHROPIC_API_KEY'), false);
+  assert.equal(env.ANTHROPIC_AUTH_TOKEN, 'sk-shared');
+  assert.equal(env.ANTHROPIC_BASE_URL, 'https://gateway.example');
+  assert.equal(env.ANTHROPIC_MODEL, base.MODEL);
+  assert.equal(env.ANTHROPIC_SMALL_FAST_MODEL, base.MODEL);
+});
+
+test('claude-code keeps its auth contract without an ambient key and preserves overrides', () => {
+  for (const ambient of [undefined, '']) {
+    const input = {
+      ...base,
+      CLAUDE_GATEWAY_URL: 'https://claude.example//',
+      ANTHROPIC_MODEL: 'user-model',
+      CLAUDE_CODE_ATTRIBUTION_HEADER: '1',
+      CLAUDE_CONFIG_DIR: '/custom/claude',
+    };
+    if (ambient !== undefined) input.ANTHROPIC_API_KEY = ambient;
+    const env = resolveAgentEnv(claude, resolveInputs(claude, input));
+    assert.equal(Object.hasOwn(env, 'ANTHROPIC_API_KEY'), false);
+    assert.equal(env.ANTHROPIC_BASE_URL, 'https://claude.example//');
+    assert.equal(env.ANTHROPIC_AUTH_TOKEN, 'sk-shared');
+    assert.equal(env.ANTHROPIC_MODEL, 'user-model');
+    assert.equal(env.CLAUDE_CODE_ATTRIBUTION_HEADER, '1');
+    assert.equal(env.CLAUDE_CONFIG_DIR, '/custom/claude');
+    assert.equal(env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, '1');
+  }
+});
+
 test('claude-code exports no telemetry to the gateway', () => {
   const env = resolveAgentEnv(claude, resolveInputs(claude, { ...base }));
   for (const name of Object.keys(env)) {
