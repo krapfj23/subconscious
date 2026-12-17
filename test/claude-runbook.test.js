@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { agentById } from '../bin/agent-data.js';
 import { runbookEnv } from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-test-'));
 const fakeClaude = path.join(testDir, 'claude');
 
@@ -159,4 +162,61 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settings.modelPicker.replaceBuiltInOptions, true);
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
+});
+
+test('Claude headless launch warns about malformed user MCP entries without rewriting config', async () => {
+  const malformed = JSON.stringify({ mcpServers: { bad: { args: ['--x'] } } });
+  for (const location of ['config-dir', 'default']) {
+    const home = await fs.mkdtemp(path.join(testDir, 'mcp-home-'));
+    const bin = await fs.mkdtemp(path.join(testDir, 'mcp-bin-'));
+    await fs.writeFile(
+      path.join(bin, 'claude'),
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then printf \'2.1.340 (Claude Code)\\n\'; exit 0; fi',
+        "printf 'ok\\n'",
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    let configFile;
+    let configDir;
+    if (location === 'config-dir') {
+      configDir = path.join(home, 'claude-personal');
+      await fs.mkdir(configDir, { recursive: true });
+      await fs.writeFile(path.join(configDir, 'settings.json'), '{}');
+      configFile = path.join(configDir, '.claude.json');
+    } else {
+      configFile = path.join(home, '.claude.json');
+    }
+    await fs.writeFile(configFile, malformed);
+    const { CLAUDE_CONFIG_DIR: _shellConfigDir, ...shellEnv } = process.env;
+    const result = spawnSync(
+      process.execPath,
+      [path.join(ROOT, 'bin/cli.js'), 'claude', 'headless', 'say ok'],
+      {
+        encoding: 'utf8',
+        timeout: 30000,
+        env: {
+          ...shellEnv,
+          HOME: home,
+          TMPDIR: testDir,
+          PATH: `${bin}:${process.env.PATH}`,
+          SUBC_CONFIG_DIR: path.join(home, 'subc'),
+          SUBC_DISABLE_UPDATE_CHECK: '1',
+          SUBCONSCIOUS_API_KEY: 'sk-test',
+          SUBCONSCIOUS_BASE_URL: 'http://127.0.0.1:9',
+          SUBCONSCIOUS_MODEL: 'claude-sonnet-5-5',
+          SUBCONSCIOUS_MODELS: 'claude-sonnet-5-5',
+          NO_COLOR: '1',
+          ...(configDir ? { CLAUDE_CONFIG_DIR: configDir } : {}),
+        },
+      },
+    );
+    assert.equal(result.status, 0, `${location}: ${result.stderr}`);
+    assert.equal(result.stdout.trim(), 'ok', location);
+    assert.match(result.stderr, /MCP server "bad"/, location);
+    assert.match(result.stderr, /missing command/, location);
+    assert.equal(await fs.readFile(configFile, 'utf8'), malformed, location);
+  }
 });

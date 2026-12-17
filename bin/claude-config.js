@@ -32,3 +32,51 @@ export function claudeSourceDir({
   if (own && path.isAbsolute(own) && looksLikeClaudeConfig(own)) return own;
   return path.join(home, '.claude');
 }
+
+/**
+ * The user-scope Claude config file Claude Code reads: .claude.json inside an
+ * absolute CLAUDE_CONFIG_DIR, otherwise ~/.claude.json.
+ */
+function claudeUserConfigFile({ env = process.env, home = os.homedir() } = {}) {
+  const own = env.CLAUDE_CONFIG_DIR?.trim();
+  if (own && path.isAbsolute(own)) return path.join(own, '.claude.json');
+  return path.join(home, '.claude.json');
+}
+
+/**
+ * Warn on stderr about user-scope Claude MCP entries Claude Code will skip
+ * because they have no command. Read-only: never rewrites the config and
+ * stays silent when the file is missing, unreadable or not valid JSON.
+ *
+ * @param {{ env?: Record<string, string | undefined>, home?: string, write?: (line: string) => void }} [options]
+ * @returns {string[]} names of malformed entries that were reported
+ */
+export function warnMalformedUserMcpServers({
+  env = process.env,
+  home = os.homedir(),
+  write = (line) => console.error(line),
+} = {}) {
+  const file = claudeUserConfigFile({ env, home });
+  let config;
+  try {
+    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return [];
+  }
+  const servers = config?.mcpServers;
+  if (!servers || typeof servers !== 'object' || Array.isArray(servers)) {
+    return [];
+  }
+  const skipped = [];
+  for (const [name, entry] of Object.entries(servers)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const type = entry.type;
+    if (type !== undefined && type !== 'stdio') continue;
+    if (typeof entry.command === 'string' && entry.command.trim()) continue;
+    write(
+      `Warning: MCP server "${name}" in ${file} is missing command and will be skipped by Claude Code.`,
+    );
+    skipped.push(name);
+  }
+  return skipped;
+}
