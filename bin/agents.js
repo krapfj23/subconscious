@@ -19,6 +19,7 @@ import {
 import { launchPlan, resolveInputs } from './agent-launch.js';
 import { planCommand, runCommand, scriptCommand } from './agent-spawn.js';
 import { getApiKey } from './auth.js';
+import { warnMalformedUserMcpServers } from './claude-config.js';
 import {
   applyClaudePickerCatalog,
   CLAUDE_PICKER_ENV_DESCRIPTION,
@@ -39,6 +40,7 @@ import {
 import { describeFailure } from './network.js';
 import { isUnsetSetting, resolvedModelSetting } from './profiles.js';
 import { runWindowsAgent } from './windows/agents.js';
+import { windowsEnv } from './windows/process.js';
 
 export { agentCommandName, agentSetupActions } from './agent-data.js';
 export { isAgentHelpRequest, printAgentHelp } from './agent-help.js';
@@ -508,6 +510,14 @@ export async function runAgent(agent, argv, options = {}) {
   }
 
   if (process.platform === 'win32') {
+    if (
+      agent.id === CLAUDE_CODE &&
+      ['launch', 'headless'].includes(parseAgentAction(agent, argv).action)
+    ) {
+      warnMalformedUserMcpServers({
+        env: windowsEnv(profile?.values, process.env),
+      });
+    }
     return runWindowsAgent(agent, argv, {
       profile,
       parseAgentAction,
@@ -557,10 +567,6 @@ async function launchAgent(agent, argv, profile, headless) {
     );
   }
 
-  // Headless stdout belongs to the harness alone.
-  (headless ? console.error : console.log)(
-    `  ${c.dim}Launching ${c.reset}${c.bold}${agent.name}${c.reset} ${c.dim}on Subconscious ${c.reset}${c.dim}(${model})${c.reset}\n`,
-  );
   const env = runbookEnv(
     apiKey,
     model,
@@ -569,6 +575,12 @@ async function launchAgent(agent, argv, profile, headless) {
     agent,
     catalog.defaultModels,
     catalog.entries,
+  );
+  if (agent.id === CLAUDE_CODE) warnMalformedUserMcpServers({ env });
+
+  // Headless stdout belongs to the harness alone.
+  (headless ? console.error : console.log)(
+    `  ${c.dim}Launching ${c.reset}${c.bold}${agent.name}${c.reset} ${c.dim}on Subconscious ${c.reset}${c.dim}(${model})${c.reset}\n`,
   );
   // The headless endpoint is the one endpoint for every harness, Claude too.
   const launchEnv = headless ? { ...env, CLAUDE_GATEWAY_URL: '' } : env;
