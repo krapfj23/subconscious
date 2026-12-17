@@ -420,6 +420,28 @@ export function validateSubagentModel(agent, env, catalog) {
   );
 }
 
+/**
+ * Wrap the dependency set handed to the Windows launcher so it runs the same
+ * subagent-model validation as the POSIX launch path. The Windows launcher
+ * resolves the catalog and builds the runbook env through these hooks, before
+ * it launches the agent.
+ */
+export function withSubagentModelValidation(agent, dependencies) {
+  let catalog;
+  return {
+    ...dependencies,
+    resolvedModelsForLaunch: async (...args) => {
+      catalog = await dependencies.resolvedModelsForLaunch(...args);
+      return catalog;
+    },
+    runbookEnv: (...args) => {
+      const env = dependencies.runbookEnv(...args);
+      if (catalog) validateSubagentModel(agent, env, catalog);
+      return env;
+    },
+  };
+}
+
 async function runRunbookSetup(agent, argv, profile) {
   const script = agent.runbook.setup_script;
   if (isSetupWithoutAuth(argv) || agent.runbook.setup_needs_auth === false) {
@@ -527,19 +549,23 @@ export async function runAgent(agent, argv, options = {}) {
   }
 
   if (process.platform === 'win32') {
-    return runWindowsAgent(agent, argv, {
-      profile,
-      parseAgentAction,
-      extractModel,
-      requireApiKey,
-      resolvedModelsForLaunch,
-      selectLaunchModel,
-      runbookEnv,
-      minimumClaudeVersion: MIN_CLAUDE_CODE_VERSION,
-      headless,
-      parseClaudeVersion,
-      claudeVersionNeedsUpgrade,
-    });
+    return runWindowsAgent(
+      agent,
+      argv,
+      withSubagentModelValidation(agent, {
+        profile,
+        parseAgentAction,
+        extractModel,
+        requireApiKey,
+        resolvedModelsForLaunch,
+        selectLaunchModel,
+        runbookEnv,
+        minimumClaudeVersion: MIN_CLAUDE_CODE_VERSION,
+        headless,
+        parseClaudeVersion,
+        claudeVersionNeedsUpgrade,
+      }),
+    );
   }
 
   const parsed = parseAgentAction(agent, argv);

@@ -4,7 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { agentById } from '../bin/agent-data.js';
-import { runbookEnv, validateSubagentModel } from '../bin/agents.js';
+import {
+  runbookEnv,
+  validateSubagentModel,
+  withSubagentModelValidation,
+} from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
 
 const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-test-'));
@@ -258,4 +262,38 @@ test('a pinned catalog rejects a subagent model it does not contain', () => {
       ),
     /is not in the pinned catalog/,
   );
+});
+
+test('Windows launcher dependencies validate the subagent model before launch', async () => {
+  const claude = agentById('claude-code');
+  const liveCatalog = {
+    models: ['subconscious/main-model'],
+    source: 'catalog',
+  };
+  const dependencies = {
+    resolvedModelsForLaunch: async () => liveCatalog,
+    runbookEnv: () => ({
+      CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent-subagent-model',
+    }),
+  };
+  const wrapped = withSubagentModelValidation(claude, dependencies);
+  assert.equal(await wrapped.resolvedModelsForLaunch(), liveCatalog);
+  assert.throws(
+    () => wrapped.runbookEnv(),
+    /CLAUDE_CODE_SUBAGENT_MODEL subconscious\/absent-subagent-model is not in the live catalog/,
+  );
+
+  const packaged = withSubagentModelValidation(claude, {
+    resolvedModelsForLaunch: async () => ({
+      models: ['subconscious/main-model'],
+      source: 'packaged',
+    }),
+    runbookEnv: () => ({
+      CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/configured-subagent-model',
+    }),
+  });
+  await packaged.resolvedModelsForLaunch();
+  assert.deepEqual(packaged.runbookEnv(), {
+    CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/configured-subagent-model',
+  });
 });
