@@ -536,9 +536,10 @@ preserved.
 Claude Code exposes four native Opus/Sonnet/Haiku/Fable picker slots plus one
 custom model option. The CLI remaps those aliases to the live catalog, then
 replaces the built-in `/model` lineup (`modelPicker.replaceBuiltInOptions`) and
-allowlists only those models (`availableModels`) so Anthropic Fable and
+allowlists the live catalog (`availableModels`) so Anthropic Fable and
 ungranted slugs do not appear. Any other model can still be selected with
-`subc claude --model MODEL`.
+`subc claude --model MODEL`, which adds that model to the launch allowlist
+without adding it to the picker.
 
 The default gateway is `https://api.subconscious.dev`. Profiles containing
 the former exact default (`https://api.subconscious.dev`) migrate automatically;

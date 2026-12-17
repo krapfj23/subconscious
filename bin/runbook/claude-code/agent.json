@@ -194,13 +194,13 @@
       "name": "--settings",
       "lifetime": "launch",
       "value": {
-        "availableModels": "{catalog}",
+        "availableModels": "{catalog} plus an explicit out-of-catalog launch model",
         "modelPicker": {
           "replaceBuiltInOptions": true,
           "options": "one entry per catalog model"
         }
       },
-      "description": "Replaces the built-in model picker with the live catalog and allowlists only those models."
+      "description": "Replaces the built-in model picker with the live catalog and allowlists the catalog plus an explicit out-of-catalog --model override."
     },
     {
       "kind": "file",
