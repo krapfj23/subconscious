@@ -1,3 +1,6 @@
+import { isLiveModelSource } from './models.js';
+import { resolvedModelSetting } from './profiles.js';
+
 // The env claudeModelPickerEnv sets, described for readers that cannot run it.
 export const CLAUDE_PICKER_ENV_DESCRIPTION = [
   ...['OPUS', 'SONNET', 'HAIKU', 'FABLE'].flatMap((role, index) => {
@@ -140,4 +143,35 @@ export function applyClaudePickerCatalog(env, picker, models) {
     if (picker[descriptionKey]) env[descriptionKey] = picker[descriptionKey];
   }
   return env;
+}
+
+/**
+ * The explicit Claude subagent model from the selected profile or process
+ * environment, or '' when it follows the launch model. Process env wins, as
+ * in runbookEnv.
+ */
+export function claudeSubagentModelSetting(profile, env = process.env) {
+  const raw = Object.hasOwn(env, 'CLAUDE_CODE_SUBAGENT_MODEL')
+    ? env.CLAUDE_CODE_SUBAGENT_MODEL
+    : profile?.values?.CLAUDE_CODE_SUBAGENT_MODEL;
+  return resolvedModelSetting(raw);
+}
+
+/**
+ * Reject an explicit Claude subagent model absent from a live catalog.
+ * Claude Code silently falls back to the main model for an unknown subagent
+ * slug, so resolve it as a failure before launching the harness.
+ */
+export function assertClaudeSubagentModel(
+  agent,
+  profile,
+  catalog,
+  env = process.env,
+) {
+  if (agent.id !== 'claude-code' || !isLiveModelSource(catalog.source)) return;
+  const subagentModel = claudeSubagentModelSetting(profile, env);
+  if (!subagentModel || catalog.models.includes(subagentModel)) return;
+  throw new Error(
+    `CLAUDE_CODE_SUBAGENT_MODEL ${subagentModel} is not in the live catalog.`,
+  );
 }

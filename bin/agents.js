@@ -21,6 +21,7 @@ import { planCommand, runCommand, scriptCommand } from './agent-spawn.js';
 import { getApiKey } from './auth.js';
 import {
   applyClaudePickerCatalog,
+  assertClaudeSubagentModel,
   CLAUDE_PICKER_ENV_DESCRIPTION,
   claudeModelPickerEnv,
   claudePickerSettings,
@@ -556,6 +557,7 @@ async function launchAgent(agent, argv, profile, headless) {
       `  ${c.yellow}Configured model ${requestedModel} is not in the live catalog; using ${model}.${c.reset}\n`,
     );
   }
+  assertClaudeSubagentModel(agent, profile, catalog);
 
   // Headless stdout belongs to the harness alone.
   (headless ? console.error : console.log)(

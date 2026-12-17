@@ -6,6 +6,7 @@ import {
   agentInstallDirs,
   installAdvice,
 } from '../agent-data.js';
+import { assertClaudeSubagentModel } from '../claude-picker.js';
 import { separatorIndex } from '../headless-args.js';
 import { parseOptions } from './common.js';
 import { executeWindowsLaunch, windowsLaunch } from './launch.js';
@@ -86,6 +87,7 @@ export async function runWindowsAgent(agent, argv, dependencies) {
     console.error(
       `Configured model ${extracted.model} is not in the live catalog; using ${model}.`,
     );
+  assertClaudeSubagentModel(agent, catalogProfile, catalog);
   const headless = dependencies.headless ?? parsed.action === 'headless';
   let executable;
   if (parsed.action === 'launch' || headless) {
