@@ -73,6 +73,9 @@ function uniqueCatalogModels(models, fallbackModel) {
 
 export function claudePickerSettings(models, fallbackModel) {
   const unique = uniqueCatalogModels(models, fallbackModel);
+  if (fallbackModel && !unique.includes(fallbackModel)) {
+    unique.push(fallbackModel);
+  }
   return {
     availableModels: unique,
     modelPicker: {
