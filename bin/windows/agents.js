@@ -6,6 +6,7 @@ import {
   agentInstallDirs,
   installAdvice,
 } from '../agent-data.js';
+import { warnMalformedUserMcpServers } from '../claude-config.js';
 import { separatorIndex } from '../headless-args.js';
 import { parseOptions } from './common.js';
 import { executeWindowsLaunch, windowsLaunch } from './launch.js';
@@ -142,6 +143,9 @@ export async function runWindowsAgent(agent, argv, dependencies) {
         `Could not remove old Codex hooks (launch will continue): ${error.message}`,
       );
     }
+  }
+  if (agent.id === 'claude-code' && (parsed.action === 'launch' || headless)) {
+    warnMalformedUserMcpServers();
   }
   const spec = await windowsLaunch(agent.id, args, env);
   if (spec.command === bin) spec.command = executable;

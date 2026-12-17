@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { agentById } from '../bin/agent-data.js';
 import { runbookEnv } from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
+
+const cli = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
 
 const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-test-'));
 const fakeClaude = path.join(testDir, 'claude');
@@ -159,4 +163,68 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settings.modelPicker.replaceBuiltInOptions, true);
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
+});
+
+test('Claude launch warns about a malformed user MCP entry without touching it', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-mcp-'));
+  try {
+    const home = path.join(root, 'home');
+    const bin = path.join(root, 'bin');
+    const marker = path.join(root, 'launched');
+    await fs.mkdir(home, { recursive: true });
+    await fs.mkdir(bin, { recursive: true });
+    await fs.writeFile(
+      path.join(bin, 'claude'),
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then echo "2.1.337 (Claude Code)"; exit 0; fi',
+        `touch "${marker}"`,
+        'exit 0',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const configPath = path.join(home, '.claude.json');
+    const original = JSON.stringify({
+      mcpServers: {
+        probe_valid: { type: 'stdio', command: 'node', args: ['server.js'] },
+        probe_broken: { type: 'stdio', args: ['server.js'] },
+      },
+    });
+    await fs.writeFile(configPath, original);
+    const { CLAUDE_CONFIG_DIR: _unused, ...shellEnv } = process.env;
+    const result = spawnSync(
+      process.execPath,
+      [
+        cli,
+        'claude',
+        'headless',
+        'Use the echo_probe MCP tool to return the marker.',
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          ...shellEnv,
+          HOME: home,
+          PATH: `${bin}:${process.env.PATH}`,
+          SUBC_CONFIG_DIR: path.join(root, 'subc'),
+          SUBC_DISABLE_UPDATE_CHECK: '1',
+          SUBCONSCIOUS_API_KEY: 'sk-test',
+          SUBCONSCIOUS_BASE_URL: 'http://127.0.0.1:18080',
+          SUBCONSCIOUS_MODELS: 'subconscious/test-model',
+          SUBCONSCIOUS_MODEL: 'subconscious/test-model',
+          NO_COLOR: '1',
+        },
+      },
+    );
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(await fs.readFile(configPath, 'utf8'), original);
+    await fs.access(marker);
+    assert.match(result.stderr, /probe_broken/);
+    assert.match(result.stderr, /missing command/i);
+    assert.doesNotMatch(result.stderr, /probe_valid/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
