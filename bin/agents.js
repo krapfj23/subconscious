@@ -401,6 +401,25 @@ export function selectLaunchModel(requestedModel, modelSource, catalog) {
   return useLiveDefault ? first : requestedModel;
 }
 
+const AUTHORITATIVE_CATALOG_SOURCES = new Set(['catalog', 'public', 'pinned']);
+
+/**
+ * Reject an explicitly configured Claude subagent model that an authoritative
+ * catalog does not contain, instead of passing it through for Claude Code to
+ * silently fall back to the main model. Packaged fallback catalogs are not
+ * authoritative, so offline launches keep passing the value through.
+ */
+export function validateSubagentModel(agent, env, catalog) {
+  if (agent.id !== CLAUDE_CODE) return;
+  if (!AUTHORITATIVE_CATALOG_SOURCES.has(catalog.source)) return;
+  const subagentModel = resolvedModelSetting(env.CLAUDE_CODE_SUBAGENT_MODEL);
+  if (!subagentModel || catalog.models.includes(subagentModel)) return;
+  const catalogName = catalog.source === 'pinned' ? 'pinned' : 'live';
+  throw new Error(
+    `Configured CLAUDE_CODE_SUBAGENT_MODEL ${subagentModel} is not in the ${catalogName} catalog.`,
+  );
+}
+
 async function runRunbookSetup(agent, argv, profile) {
   const script = agent.runbook.setup_script;
   if (isSetupWithoutAuth(argv) || agent.runbook.setup_needs_auth === false) {
@@ -557,10 +576,6 @@ async function launchAgent(agent, argv, profile, headless) {
     );
   }
 
-  // Headless stdout belongs to the harness alone.
-  (headless ? console.error : console.log)(
-    `  ${c.dim}Launching ${c.reset}${c.bold}${agent.name}${c.reset} ${c.dim}on Subconscious ${c.reset}${c.dim}(${model})${c.reset}\n`,
-  );
   const env = runbookEnv(
     apiKey,
     model,
@@ -569,6 +584,12 @@ async function launchAgent(agent, argv, profile, headless) {
     agent,
     catalog.defaultModels,
     catalog.entries,
+  );
+  validateSubagentModel(agent, env, catalog);
+
+  // Headless stdout belongs to the harness alone.
+  (headless ? console.error : console.log)(
+    `  ${c.dim}Launching ${c.reset}${c.bold}${agent.name}${c.reset} ${c.dim}on Subconscious ${c.reset}${c.dim}(${model})${c.reset}\n`,
   );
   // The headless endpoint is the one endpoint for every harness, Claude too.
   const launchEnv = headless ? { ...env, CLAUDE_GATEWAY_URL: '' } : env;

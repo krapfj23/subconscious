@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { agentById } from '../bin/agent-data.js';
-import { runbookEnv } from '../bin/agents.js';
+import { runbookEnv, validateSubagentModel } from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
 
 const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-test-'));
@@ -159,4 +159,103 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settings.modelPicker.replaceBuiltInOptions, true);
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
+});
+
+test('an explicit subagent model missing from an authoritative catalog is rejected', () => {
+  const claude = agentById('claude-code');
+  const catalog = {
+    models: ['subconscious/main-model'],
+    source: 'catalog',
+  };
+  assert.throws(
+    () =>
+      validateSubagentModel(
+        claude,
+        { CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent-subagent-model' },
+        catalog,
+      ),
+    /CLAUDE_CODE_SUBAGENT_MODEL subconscious\/absent-subagent-model is not in the live catalog/,
+  );
+  assert.doesNotThrow(() =>
+    validateSubagentModel(
+      claude,
+      { CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/main-model' },
+      catalog,
+    ),
+  );
+});
+
+test('subagent validation leaves UNSET, blank, and missing values on the main model', () => {
+  const claude = agentById('claude-code');
+  const catalog = { models: ['subconscious/main-model'], source: 'catalog' };
+  for (const value of [
+    undefined,
+    '',
+    '  ',
+    'UNSET',
+    'follow-default',
+    'FOLLOW-GATEWAY',
+  ]) {
+    const env =
+      value === undefined ? {} : { CLAUDE_CODE_SUBAGENT_MODEL: value };
+    assert.doesNotThrow(() => validateSubagentModel(claude, env, catalog));
+  }
+});
+
+test('subagent validation checks the process environment override from runbookEnv', () => {
+  const claude = agentById('claude-code');
+  const catalog = { models: ['subconscious/main-model'], source: 'catalog' };
+  const profile = { values: { CLAUDE_CODE_SUBAGENT_MODEL: 'UNSET' } };
+  const saved = process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+  process.env.CLAUDE_CODE_SUBAGENT_MODEL = 'subconscious/absent-subagent-model';
+  try {
+    const env = runbookEnv(
+      'sk-test',
+      'subconscious/main-model',
+      testDir,
+      profile,
+      claude,
+      catalog.models,
+    );
+    assert.equal(
+      env.CLAUDE_CODE_SUBAGENT_MODEL,
+      'subconscious/absent-subagent-model',
+    );
+    assert.throws(
+      () => validateSubagentModel(claude, env, catalog),
+      /CLAUDE_CODE_SUBAGENT_MODEL subconscious\/absent-subagent-model/,
+    );
+  } finally {
+    if (saved === undefined) {
+      delete process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+    } else {
+      process.env.CLAUDE_CODE_SUBAGENT_MODEL = saved;
+    }
+  }
+});
+
+test('subagent validation skips the authoritative check on packaged fallback', () => {
+  const claude = agentById('claude-code');
+  const catalog = { models: ['subconscious/main-model'], source: 'packaged' };
+  assert.doesNotThrow(() =>
+    validateSubagentModel(
+      claude,
+      { CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/configured-subagent-model' },
+      catalog,
+    ),
+  );
+});
+
+test('a pinned catalog rejects a subagent model it does not contain', () => {
+  const claude = agentById('claude-code');
+  const catalog = { models: ['subconscious/main-model'], source: 'pinned' };
+  assert.throws(
+    () =>
+      validateSubagentModel(
+        claude,
+        { CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent-subagent-model' },
+        catalog,
+      ),
+    /is not in the pinned catalog/,
+  );
 });
