@@ -596,6 +596,30 @@ test('the dsh overlay is removed when the whole process group is stopped', async
   assert.deepEqual(leftovers, [], 'dsh overlay leaked after a group stop');
 });
 
+test('headless Claude unsets an ambient ANTHROPIC_API_KEY', async () => {
+  const envFile = path.join(testDir, 'agent-env-ambient-key');
+  await fs.rm(envFile, { force: true });
+  const result = await runSubc(['claude', 'headless', 'go'], {
+    ANTHROPIC_API_KEY: 'sk-ambient-anthropic',
+    HEADLESS_ENV_FILE: envFile,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const env = Object.fromEntries(
+    (await fs.readFile(envFile, 'utf8'))
+      .split('\n')
+      .filter((line) => line.includes('='))
+      .map((line) => [
+        line.slice(0, line.indexOf('=')),
+        line.slice(line.indexOf('=') + 1),
+      ]),
+  );
+  assert.equal(Object.hasOwn(env, 'ANTHROPIC_API_KEY'), false);
+  assert.equal(env.ANTHROPIC_AUTH_TOKEN, 'sk-test');
+  assert.equal(env.ANTHROPIC_BASE_URL, 'http://127.0.0.1:9');
+  assert.equal(env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, '1');
+  assert.equal(env.CLAUDE_CODE_ATTRIBUTION_HEADER, '0');
+});
+
 test('headless sends every harness to the given endpoint, key, and model', async () => {
   const envFile = path.join(testDir, 'agent-env');
   const endpoint = 'http://127.0.0.1:9/custom-gateway';

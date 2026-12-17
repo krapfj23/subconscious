@@ -139,6 +139,12 @@
       "description": "Bearer credential. ANTHROPIC_API_KEY is not set."
     },
     {
+      "name": "ANTHROPIC_API_KEY",
+      "value": "",
+      "optional": true,
+      "description": "Unset so an ambient Anthropic key is never sent as x-api-key; the gateway credential is ANTHROPIC_AUTH_TOKEN."
+    },
+    {
       "name": "ANTHROPIC_MODEL",
       "value": "{model}",
       "override": ["ANTHROPIC_MODEL"],
