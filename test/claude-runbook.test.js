@@ -160,3 +160,44 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
 });
+
+test('Claude picker allows an explicitly selected model outside the live catalog', () => {
+  const claude = agentById('claude-code');
+  const profile = {
+    name: 'test',
+    path: '/profiles/test.env',
+    values: {},
+  };
+  const models = ['subconscious/glm-5.3-marathon', 'subconscious/glm-5.2'];
+  const outside = 'subconscious/outside-allowlist-model';
+  const outsideEnv = runbookEnv(
+    'sk-test',
+    outside,
+    undefined,
+    profile,
+    claude,
+    models,
+  );
+  const outsideSettings = JSON.parse(outsideEnv.SUBC_CLAUDE_SETTINGS);
+  assert.deepEqual(outsideSettings.availableModels, [...models, outside]);
+  assert.equal(outsideSettings.modelPicker.replaceBuiltInOptions, true);
+  assert.deepEqual(
+    outsideSettings.modelPicker.options.map((option) => option.model),
+    [...models, outside],
+  );
+
+  const insideEnv = runbookEnv(
+    'sk-test',
+    models[1],
+    undefined,
+    profile,
+    claude,
+    models,
+  );
+  const insideSettings = JSON.parse(insideEnv.SUBC_CLAUDE_SETTINGS);
+  assert.deepEqual(insideSettings.availableModels, models);
+  assert.deepEqual(
+    insideSettings.modelPicker.options.map((option) => option.model),
+    models,
+  );
+});

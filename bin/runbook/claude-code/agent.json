@@ -194,13 +194,13 @@
       "name": "--settings",
       "lifetime": "launch",
       "value": {
-        "availableModels": "{catalog}",
+        "availableModels": "{catalog} plus the explicitly selected launch model when outside the catalog",
         "modelPicker": {
           "replaceBuiltInOptions": true,
-          "options": "one entry per catalog model"
+          "options": "one entry per allowed model, in the same order"
         }
       },
-      "description": "Replaces the built-in model picker with the live catalog and allowlists only those models."
+      "description": "Replaces the built-in model picker with the live catalog plus an explicitly selected launch model outside the catalog, and allowlists those models."
     },
     {
       "kind": "file",
