@@ -246,6 +246,8 @@ test('every headless agent runs exactly this argv and stdin', () => {
         'claude',
         '--settings',
         base.SUBC_CLAUDE_SETTINGS,
+        '--allowedTools',
+        'Bash(mv *)',
         '--x',
         '-p',
         '--',

@@ -48,6 +48,8 @@
       "claude",
       "--settings",
       "${SUBC_CLAUDE_SETTINGS}",
+      "--allowedTools",
+      "Bash(mv *)",
       "{args}",
       "-p",
       "--",
