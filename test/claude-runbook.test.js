@@ -6,7 +6,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { agentById } from '../bin/agent-data.js';
-import { runbookEnv } from '../bin/agents.js';
+import { runAgent, runbookEnv } from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -218,5 +218,69 @@ test('Claude headless launch warns about malformed user MCP entries without rewr
     assert.match(result.stderr, /MCP server "bad"/, location);
     assert.match(result.stderr, /missing command/, location);
     assert.equal(await fs.readFile(configFile, 'utf8'), malformed, location);
+  }
+});
+
+test('Windows Claude launch warns about malformed user MCP entries', async () => {
+  const home = await fs.mkdtemp(path.join(testDir, 'win-mcp-home-'));
+  const configDir = path.join(home, 'claude-personal');
+  await fs.mkdir(configDir, { recursive: true });
+  await fs.writeFile(path.join(configDir, 'settings.json'), '{}');
+  const configFile = path.join(configDir, '.claude.json');
+  const malformed = JSON.stringify({ mcpServers: { bad: { args: ['--x'] } } });
+  await fs.writeFile(configFile, malformed);
+
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalError = console.error;
+  const originalExitCode = process.exitCode;
+  const keys = [
+    'HOME',
+    'USERPROFILE',
+    'CLAUDE_CONFIG_DIR',
+    'SUBC_CONFIG_DIR',
+    'SUBCONSCIOUS_API_KEY',
+    'SUBCONSCIOUS_BASE_URL',
+    'SUBCONSCIOUS_MODEL',
+    'SUBCONSCIOUS_MODELS',
+    'SUBC_DISABLE_UPDATE_CHECK',
+  ];
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const lines = [];
+  console.error = (line) => lines.push(String(line));
+  try {
+    Object.defineProperty(process, 'platform', {
+      value: 'win32',
+      configurable: true,
+    });
+    Object.assign(process.env, {
+      HOME: home,
+      USERPROFILE: home,
+      CLAUDE_CONFIG_DIR: configDir,
+      SUBC_CONFIG_DIR: path.join(home, 'subc'),
+      SUBCONSCIOUS_API_KEY: '',
+      SUBCONSCIOUS_BASE_URL: 'http://127.0.0.1:9',
+      SUBCONSCIOUS_MODEL: 'claude-sonnet-5-5',
+      SUBCONSCIOUS_MODELS: 'claude-sonnet-5-5',
+      SUBC_DISABLE_UPDATE_CHECK: '1',
+    });
+    const code = await runAgent(agentById('claude-code'), [], {
+      profile: { values: {} },
+    });
+    assert.equal(code, 1, lines.join('\n'));
+    assert.ok(
+      lines.some(
+        (line) => /MCP server "bad"/.test(line) && /missing command/.test(line),
+      ),
+      lines.join('\n'),
+    );
+    assert.equal(await fs.readFile(configFile, 'utf8'), malformed);
+  } finally {
+    Object.defineProperty(process, 'platform', originalPlatform);
+    console.error = originalError;
+    process.exitCode = originalExitCode;
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   }
 });

@@ -40,6 +40,7 @@ import {
 import { describeFailure } from './network.js';
 import { isUnsetSetting, resolvedModelSetting } from './profiles.js';
 import { runWindowsAgent } from './windows/agents.js';
+import { windowsEnv } from './windows/process.js';
 
 export { agentCommandName, agentSetupActions } from './agent-data.js';
 export { isAgentHelpRequest, printAgentHelp } from './agent-help.js';
@@ -509,6 +510,14 @@ export async function runAgent(agent, argv, options = {}) {
   }
 
   if (process.platform === 'win32') {
+    if (
+      agent.id === CLAUDE_CODE &&
+      ['launch', 'headless'].includes(parseAgentAction(agent, argv).action)
+    ) {
+      warnMalformedUserMcpServers({
+        env: windowsEnv(profile?.values, process.env),
+      });
+    }
     return runWindowsAgent(agent, argv, {
       profile,
       parseAgentAction,
