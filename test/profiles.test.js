@@ -521,6 +521,36 @@ test('Claude picker slots stay inside the live catalog', async () => {
   }
 });
 
+test('Claude explicit out-of-catalog model is allowed without entering the picker', () => {
+  const claude = agents.resolveAgent('claude');
+  const catalog = [
+    'subconscious/glm-5.3-marathon',
+    'subconscious/tim-qwen3.6-27b',
+  ];
+  const explicit = 'subconscious/glm-5.2';
+  const env = agents.runbookEnv(
+    'sk-test',
+    explicit,
+    undefined,
+    { name: 'live', path: '/profiles/live.env', values: {} },
+    claude,
+    catalog,
+  );
+
+  assert.equal(env.MODEL, explicit);
+  assert.equal(env.ANTHROPIC_DEFAULT_OPUS_MODEL, catalog[0]);
+  assert.equal(env.ANTHROPIC_DEFAULT_SONNET_MODEL, catalog[1]);
+  assert.equal(env.ANTHROPIC_DEFAULT_HAIKU_MODEL, catalog[1]);
+  assert.equal(env.ANTHROPIC_DEFAULT_FABLE_MODEL, catalog[1]);
+  assert.equal(env.ANTHROPIC_CUSTOM_MODEL_OPTION, undefined);
+  const settings = JSON.parse(env.SUBC_CLAUDE_SETTINGS);
+  assert.deepEqual(settings.availableModels, [...catalog, explicit]);
+  assert.deepEqual(
+    settings.modelPicker.options.map((option) => option.model),
+    catalog,
+  );
+});
+
 test('live models flow into runbooks and all five Claude picker slots', () => {
   const claude = agents.resolveAgent('claude');
   const liveModels = [

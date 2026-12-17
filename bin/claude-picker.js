@@ -73,8 +73,14 @@ function uniqueCatalogModels(models, fallbackModel) {
 
 export function claudePickerSettings(models, fallbackModel) {
   const unique = uniqueCatalogModels(models, fallbackModel);
+  // An explicit launch model outside the live catalog must remain selectable
+  // even though the picker advertises only the catalog.
+  const availableModels =
+    fallbackModel && !unique.includes(fallbackModel)
+      ? [...unique, fallbackModel]
+      : unique;
   return {
-    availableModels: unique,
+    availableModels,
     modelPicker: {
       replaceBuiltInOptions: true,
       options: unique.map((model) => ({

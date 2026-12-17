@@ -160,3 +160,44 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
 });
+
+test('Claude launch allows an explicit out-of-catalog model without listing it in the picker', async () => {
+  const explicitDir = path.join(testDir, 'explicit-bin');
+  await fs.mkdir(explicitDir, { recursive: true });
+  await fs.writeFile(
+    path.join(explicitDir, 'claude'),
+    [
+      '#!/bin/sh',
+      'settings=""',
+      'while [ $# -gt 0 ]; do',
+      '  if [ "$1" = "--settings" ]; then settings="$2"; shift 2; continue; fi',
+      '  shift',
+      'done',
+      'printf \'%s\' "$settings"',
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  const models = [
+    'subconscious/glm-5.3-marathon',
+    'subconscious/deepseek-v4.1-flash-marathon',
+  ];
+  const explicit = 'subconscious/glm-5.2';
+  const env = runbookEnv(
+    'sk-test',
+    explicit,
+    explicitDir,
+    { values: {} },
+    agentById('claude-code'),
+    models,
+  );
+  const result = runSync(launchCommand('claude-code', { env }));
+
+  assert.equal(result.status, 0, result.stderr);
+  const settings = JSON.parse(result.stdout);
+  assert.deepEqual(settings.availableModels, [...models, explicit]);
+  assert.deepEqual(
+    settings.modelPicker.options.map((option) => option.model),
+    models,
+  );
+});
