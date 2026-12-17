@@ -572,8 +572,12 @@ test('a failed settings write says what stayed installed', {
   skip,
 }, async () => {
   const sandbox = await box();
-  const userdata = path.dirname(sandbox.settingsPath);
-  await fs.chmod(userdata, 0o500);
+  // T3's settings update takes a backup before writing. A regular file at
+  // the backup directory makes that step fail even when tests run as root,
+  // where chmod on the settings directory would not stop the write.
+  const backups = path.join(sandbox.subc, 't3', 'backups');
+  await fs.mkdir(path.dirname(backups), { recursive: true, mode: 0o700 });
+  await fs.writeFile(backups, 'not a directory');
   try {
     const result = await subc(sandbox, ['t3', 'install']);
     assert.equal(result.code, 1);
@@ -583,7 +587,7 @@ test('a failed settings write says what stayed installed', {
     assert.match(status.stdout, /subconscious-codex: not installed/);
     assert.match(status.stdout, /Old hooks\s+none/);
   } finally {
-    await fs.chmod(userdata, 0o700);
+    await fs.rm(backups, { force: true });
   }
   const retry = await subc(sandbox, ['t3', 'install']);
   assert.equal(retry.code, 0, retry.stderr);
