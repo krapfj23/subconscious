@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { agentById } from '../bin/agent-data.js';
 import { runbookEnv } from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
+
+const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
 
 const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-test-'));
 const fakeClaude = path.join(testDir, 'claude');
@@ -159,4 +164,184 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settings.modelPicker.replaceBuiltInOptions, true);
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
+});
+
+const MAIN_MODEL = 'subconscious/glm-5.3-marathon';
+const LIVE_MODELS = [
+  MAIN_MODEL,
+  'subconscious/tim-qwen3.6-27b',
+  'subconscious/deepseek-v4-flash-marathon',
+  'subconscious/deepseek-v4.1-flash-marathon',
+];
+const INHERITED_ENV_KEYS = [
+  'API_KEY',
+  'CLAUDE_CODE_API_KEY',
+  'CLAUDE_CODE_SUBAGENT_MODEL',
+  'CLAUDE_GATEWAY_URL',
+  'GATEWAY_URL',
+  'MODEL',
+  'SUBCONSCIOUS_API_KEY',
+  'SUBCONSCIOUS_BASE_URL',
+  'SUBCONSCIOUS_MODEL',
+  'SUBCONSCIOUS_MODELS',
+  'SUBC_PROFILE',
+];
+
+async function runClaudeWithCatalog({ profileValues = {}, env = {}, catalog }) {
+  const dir = await fs.mkdtemp(path.join(testDir, 'catalog-'));
+  const home = path.join(dir, 'home');
+  const config = path.join(dir, 'subc');
+  const binDir = path.join(dir, 'bin');
+  const marker = path.join(dir, 'launched');
+  const envFile = path.join(dir, 'launched-env');
+  await fs.mkdir(home, { recursive: true });
+  await fs.mkdir(path.join(config, 'profiles'), { recursive: true });
+  await fs.mkdir(binDir, { recursive: true });
+  await fs.writeFile(
+    path.join(binDir, 'claude'),
+    `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '2.1.999 (Claude Code)\\n'
+  exit 0
+fi
+printf '%s' "$CLAUDE_CODE_SUBAGENT_MODEL" > '${envFile}'
+printf launched > '${marker}'
+exit 0
+`,
+    { mode: 0o755 },
+  );
+
+  let catalogRequests = 0;
+  const server = http.createServer((req, res) => {
+    if (catalog && req.method === 'GET' && req.url === '/v1/models') {
+      catalogRequests++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          data: catalog.map((id) => ({
+            id,
+            schema_version: '1',
+            lifecycle: { status: 'active' },
+          })),
+        }),
+      );
+      return;
+    }
+    res.writeHead(503, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'catalog unavailable' }));
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const gateway = `http://127.0.0.1:${server.address().port}`;
+  const values = {
+    GATEWAY_URL: gateway,
+    API_KEY: 'sk-test',
+    MODEL: MAIN_MODEL,
+    ...profileValues,
+  };
+  await fs.writeFile(
+    path.join(config, 'profiles', 'default.env'),
+    `${Object.entries(values)
+      .map(([key, value]) => `${key}=${value}`)
+      .join('\n')}\n`,
+    { mode: 0o600 },
+  );
+
+  const childEnv = { ...process.env };
+  for (const key of INHERITED_ENV_KEYS) delete childEnv[key];
+  Object.assign(childEnv, {
+    PATH: `${binDir}:${process.env.PATH}`,
+    HOME: home,
+    SUBC_CONFIG_DIR: config,
+    SUBC_DISABLE_UPDATE_CHECK: '1',
+    ...env,
+  });
+
+  const child = spawn(process.execPath, [CLI, 'claude'], {
+    cwd: testDir,
+    env: childEnv,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => {
+    stderr += chunk;
+  });
+  const result = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(new Error('subc claude timed out'));
+    }, 15000);
+    child.once('error', reject);
+    child.once('close', (status) => {
+      clearTimeout(timer);
+      resolve({ status });
+    });
+  });
+  server.closeAllConnections?.();
+  await new Promise((resolve) => server.close(resolve));
+
+  let launched = false;
+  try {
+    await fs.access(marker);
+    launched = true;
+  } catch {
+    // The launcher did not run claude.
+  }
+  const subagentModel = launched ? await fs.readFile(envFile, 'utf8') : '';
+  return {
+    status: result.status,
+    stdout,
+    stderr,
+    launched,
+    subagentModel,
+    catalogRequests,
+  };
+}
+
+test('Claude launch keeps a configured subagent model in the live catalog', async () => {
+  const result = await runClaudeWithCatalog({
+    catalog: LIVE_MODELS,
+    profileValues: {
+      CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/tim-qwen3.6-27b',
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.catalogRequests > 0);
+  assert.equal(result.launched, true);
+  assert.equal(result.subagentModel, 'subconscious/tim-qwen3.6-27b');
+});
+
+test('Claude launch rejects an absent subagent model from the environment', async () => {
+  const result = await runClaudeWithCatalog({
+    catalog: LIVE_MODELS,
+    profileValues: {
+      CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/tim-qwen3.6-27b',
+    },
+    env: { CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent-subagent-model' },
+  });
+  assert.notEqual(result.status, 0);
+  assert.equal(result.launched, false);
+  assert.ok(result.catalogRequests > 0);
+  assert.match(
+    result.stderr,
+    /CLAUDE_CODE_SUBAGENT_MODEL subconscious\/absent-subagent-model is not in the live catalog/,
+  );
+});
+
+test('Claude launch preserves a configured subagent model without a live catalog', async () => {
+  const result = await runClaudeWithCatalog({
+    catalog: null,
+    profileValues: {
+      CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/custom-subagent',
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.launched, true);
+  assert.equal(result.subagentModel, 'subconscious/custom-subagent');
 });

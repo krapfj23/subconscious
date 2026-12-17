@@ -469,7 +469,9 @@ the live catalog (gateway priority order).
 
 The subagent setting controls `CLAUDE_CODE_SUBAGENT_MODEL` for Claude Code.
 Use `UNSET` to clear the override so subagents automatically follow the
-profile's default model.
+profile's default model. A configured subagent model that is absent from the
+live catalog fails the launch instead of silently running subagents on the
+main model.
 
 Each agent section can hold its own API key. An agent-specific key takes
 precedence over the shared profile key and can be used on its own, so profiles
