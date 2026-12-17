@@ -337,6 +337,19 @@ test('Windows Claude launch retains model, subagent and picker settings', async 
   assert.deepEqual(equals.args.slice(-2), ['--model', 'agent-model']);
 });
 
+test('Windows Claude launch strips an ambient ANTHROPIC_API_KEY', async () => {
+  for (const ambient of ['sk-ambient-sentinel', '']) {
+    const launch = await windowsLaunch('claude-code', [], {
+      ...env,
+      ANTHROPIC_API_KEY: ambient,
+      CLAUDE_CONFIG_DIR: '/custom/claude',
+    });
+    assert.equal('ANTHROPIC_API_KEY' in launch.env, false);
+    assert.equal(launch.env.ANTHROPIC_AUTH_TOKEN, 'sk-test');
+    assert.equal(launch.env.CLAUDE_CONFIG_DIR, '/custom/claude');
+  }
+});
+
 test('Codex uses a temporary catalog, native argv and opt-in external tools/subagents', async (t) => {
   const root = await temporary(t);
   const spec = await windowsLaunch(
