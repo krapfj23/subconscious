@@ -180,6 +180,13 @@ The packaged integrations live in `bin/runbook`.
 | `subc copilot install` | Install/update the VS Code custom endpoint and the Copilot prompt hook |
 | `subc dsh` | Launch the DeepSeek Harness Web UI with a temporary provider populated from the live catalog |
 
+### `subc claude`
+
+- Claude Code installs from the `latest (unpinned)` channel. subc warns, and does not block, below `minimum_version` (`2.1.242`).
+- The latest compatibility-tested Claude Code version is recorded as `install.verified_version` (`2.1.353`) in `subc harness-manifest`. It is a compatibility record, not a requirement or pin.
+- The compatibility sweep between Claude Code 2.1.337 and 2.1.353 found no regression caused by the release on subc's tested paths; failures present on both versions are tracked separately.
+- Observed on 2.1.353: after repeated large context refills (for example, repeated large tool reads with `CLAUDE_CODE_AUTO_COMPACT_WINDOW` lowered), Claude Code can stop after repeated compactions with exit 1 and `Autocompact is thrashing: the context refilled to the limit within 3 turns of the previous compact, 3 times in a row...`. The standard lowered-window, mid-tool-call, and twice-crossing compaction scenarios still complete. This is observed harness behavior, not a vendor guarantee; no complete vendor notes were available for 2.1.353.
+
 ### `subc opencode`
 
 - The OpenCode key setting in a profile is now `SUBC_OPENCODE_API_KEY`. subc does not use an old `OPENCODE_API_KEY` line as the key, and never exports it to OpenCode. Plain launches of the other agents still pass every profile line to their env, so remove the old line.
@@ -284,7 +291,7 @@ Each `harnesses.<id>` entry has:
 
 | Field | Meaning |
 | --- | --- |
-| `install` | `method`, `package` or `repository`, `version` or `channel`, `minimum_version`, release `targets`, the per-OS `commands`, and `url`, the vendor's official install page. subc shows `commands` and `url` and never runs them. |
+| `install` | `method`, `package` or `repository`, `version` or `channel`, `minimum_version`, `verified_version` (the latest compatibility-tested version, not a requirement or pin), release `targets`, the per-OS `commands`, and `url`, the vendor's official install page. subc shows `commands` and `url` and never runs them. |
 | `prerequisites` | Commands the runbook needs, such as `jq`, with what needs them and whether they are required. `a\|b` means either one. |
 | `binary` | Executable name, or `null` for IDE integrations. |
 | `launch` | `argv` template, `headless_argv` for `subc <agent> headless` (absent when unsupported), `headless_stdin` when the prompt is passed on stdin instead, `headless_platforms` (`darwin`, `linux`, `win32`) where it works, `resume` and `handoff` argv for `subc sessions`, Codex's `config_flag`, and whether a launch also writes persistent files. |
