@@ -27,6 +27,7 @@ export async function runWindowsAgent(agent, argv, dependencies) {
     requireApiKey,
     resolvedModelsForLaunch,
     selectLaunchModel,
+    validateClaudeSubagentModel,
     runbookEnv,
   } = dependencies;
   const parsed = parseAgentAction(agent, argv);
@@ -86,6 +87,7 @@ export async function runWindowsAgent(agent, argv, dependencies) {
     console.error(
       `Configured model ${extracted.model} is not in the live catalog; using ${model}.`,
     );
+  validateClaudeSubagentModel?.(agent, catalogProfile, catalog);
   const headless = dependencies.headless ?? parsed.action === 'headless';
   let executable;
   if (parsed.action === 'launch' || headless) {
