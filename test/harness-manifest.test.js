@@ -107,6 +107,20 @@ test('the fields bench-runner reads are present for every harness', () => {
   ]);
 });
 
+test('Claude Code records verified version without pinning', () => {
+  const install = manifest.harnesses['claude-code'].install;
+  assert.equal(install.verified_version, '2.1.353');
+  assert.equal(install.version, null);
+  assert.equal(install.channel, 'latest (unpinned)');
+  assert.equal(install.minimum_version, '2.1.242');
+  assert.equal(install.package, '@anthropic-ai/claude-code');
+  assert.deepEqual(install.commands, {
+    darwin: 'npm i -g @anthropic-ai/claude-code',
+    linux: 'npm i -g @anthropic-ai/claude-code',
+    win32: 'npm i -g @anthropic-ai/claude-code',
+  });
+});
+
 test('minimum versions come from the agent files', () => {
   assert.equal(
     manifest.harnesses['claude-code'].install.minimum_version,

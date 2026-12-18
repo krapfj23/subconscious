@@ -33,6 +33,15 @@ test('claudeVersionNeedsUpgrade treats the model-picker floor as inclusive', () 
   assert.equal(claudeVersionNeedsUpgrade(null, MIN_CLAUDE_CODE_VERSION), false);
 });
 
+test('Claude Code 2.1.353 parses and is not flagged below the minimum', () => {
+  const version = parseClaudeVersion('2.1.353 (Claude Code)\n');
+  assert.equal(version, '2.1.353');
+  assert.equal(
+    claudeVersionNeedsUpgrade(version, MIN_CLAUDE_CODE_VERSION),
+    false,
+  );
+});
+
 test('readClaudeVersion uses the resolved binary and fails open', () => {
   const calls = [];
   const version = readClaudeVersion('claude', '/tmp/claude-bin', {
