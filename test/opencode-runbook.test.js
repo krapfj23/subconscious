@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -339,6 +340,148 @@ test('OpenCode gets the key only as SUBCONSCIOUS_API_KEY', async () => {
     }
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function assertIsolatedConfigDir(dir) {
+  const tmpRoot = path.resolve(os.tmpdir());
+  const resolved = path.resolve(dir);
+  assert.equal(path.dirname(resolved), tmpRoot, dir);
+  assert.match(
+    path.basename(resolved),
+    /^subc-opencode-config\.[A-Za-z0-9]{6}$/,
+  );
+  const stat = await fs.stat(resolved);
+  assert.ok(stat.isDirectory(), dir);
+  assert.equal(stat.mode & 0o077, 0, dir);
+  assert.deepEqual(await fs.readdir(resolved), []);
+}
+
+test('OpenCode launch isolates ambient user and project config', async () => {
+  const dir = await fs.mkdtemp(
+    path.join(os.tmpdir(), 'subc-opencode-isolation-'),
+  );
+  const created = [];
+  try {
+    await fs.writeFile(
+      path.join(dir, 'opencode'),
+      '#!/bin/sh\nprintf \'%s\\n%s\\n\' "$OPENCODE_DISABLE_PROJECT_CONFIG" "$OPENCODE_CONFIG_DIR"\n',
+      { mode: 0o755 },
+    );
+    const env = {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      GATEWAY_URL: 'https://gateway.example',
+      API_KEY: 'sk-test',
+      MODEL: 'subconscious/glm-5.3-marathon',
+    };
+    delete env.OPENCODE_DISABLE_PROJECT_CONFIG;
+    delete env.OPENCODE_CONFIG_DIR;
+    const configDirs = [];
+    for (let run = 0; run < 2; run++) {
+      const result = runSync(launchCommand('opencode', { env }));
+      assert.equal(result.status, 0, result.stderr);
+      const [disable, configDir] = result.stdout.trim().split('\n');
+      assert.equal(disable, '1');
+      await assertIsolatedConfigDir(configDir);
+      configDirs.push(configDir);
+      created.push(configDir);
+    }
+    assert.notEqual(configDirs[0], configDirs[1]);
+  } finally {
+    for (const configDir of created)
+      await fs.rm(configDir, { recursive: true, force: true });
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('OpenCode launch overrides inherited config isolation values', async () => {
+  const dir = await fs.mkdtemp(
+    path.join(os.tmpdir(), 'subc-opencode-inherited-'),
+  );
+  let created;
+  try {
+    await fs.writeFile(
+      path.join(dir, 'opencode'),
+      '#!/bin/sh\nprintf \'%s\\n%s\\n\' "$OPENCODE_DISABLE_PROJECT_CONFIG" "$OPENCODE_CONFIG_DIR"\n',
+      { mode: 0o755 },
+    );
+    const env = {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      GATEWAY_URL: 'https://gateway.example',
+      API_KEY: 'sk-test',
+      MODEL: 'subconscious/glm-5.3-marathon',
+      OPENCODE_DISABLE_PROJECT_CONFIG: '0',
+      OPENCODE_CONFIG_DIR: '/inherited/leaky-opencode',
+      XDG_CONFIG_HOME: '/inherited/leaky-xdg',
+    };
+    const result = runSync(launchCommand('opencode', { env }));
+    assert.equal(result.status, 0, result.stderr);
+    const [disable, configDir] = result.stdout.trim().split('\n');
+    assert.equal(disable, '1');
+    assert.notEqual(configDir, env.OPENCODE_CONFIG_DIR);
+    created = configDir;
+    await assertIsolatedConfigDir(configDir);
+  } finally {
+    if (created) await fs.rm(created, { recursive: true, force: true });
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('OpenCode launch keeps XXXXXX in model and key values literal', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-opencode-marker-'));
+  try {
+    await fs.writeFile(
+      path.join(dir, 'opencode'),
+      '#!/bin/sh\nprintf \'%s\\n%s\\n\' "$SUBCONSCIOUS_API_KEY" "$OPENCODE_CONFIG_CONTENT"\n',
+      { mode: 0o755 },
+    );
+    const model = 'subconscious/XXXXXX-model';
+    const env = {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      GATEWAY_URL: 'https://gateway.example',
+      API_KEY: 'sk-XXXXXX-key',
+      MODEL: model,
+    };
+    const result = runSync(launchCommand('opencode', { env }));
+    assert.equal(result.status, 0, result.stderr);
+    const [key, raw] = result.stdout.trim().split('\n');
+    assert.equal(key, 'sk-XXXXXX-key');
+    const config = JSON.parse(raw);
+    assert.equal(config.model, `${OPENCODE_PROVIDER_ID}/${model}`);
+    assert.ok(config.provider[OPENCODE_PROVIDER_ID].models[model]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('OpenCode config directory outlives the planning process', async () => {
+  const code = `
+    import { agentById } from ${JSON.stringify(new URL('../bin/agent-data.js', import.meta.url).href)};
+    import { launchPlan } from ${JSON.stringify(new URL('../bin/agent-launch.js', import.meta.url).href)};
+    const plan = launchPlan(agentById('opencode'), {
+      env: {
+        GATEWAY_URL: 'https://gateway.example',
+        API_KEY: 'sk-test',
+        MODEL: 'subconscious/glm-5.3-marathon',
+      },
+      args: ['serve'],
+    });
+    process.stdout.write(plan.env.OPENCODE_CONFIG_DIR);
+  `;
+  const result = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', code],
+    { encoding: 'utf8' },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const configDir = result.stdout.trim();
+  try {
+    await assertIsolatedConfigDir(configDir);
+  } finally {
+    await fs.rm(configDir, { recursive: true, force: true });
   }
 });
 

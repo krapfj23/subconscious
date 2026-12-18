@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { agentInputs, agentKeyName } from './agent-data.js';
 import { openCodeConfigFromEnv } from './opencode-provider.js';
 import { isUnsetSetting } from './profiles.js';
@@ -8,6 +11,22 @@ const PLACEHOLDER = /\$\{([A-Z_][A-Z0-9_]*)\}(\/)?|\{([A-Za-z][A-Za-z0-9]*)\}/g;
 const present = (value) =>
   value !== undefined && value !== null && value !== '';
 
+// Entries flagged `mkdtemp` may use a `XXXXXX` suffix. Materialize it once
+// at launch as a private 0700 directory; it outlives the planner because T3
+// computes the plan in one process and execs the agent after that exits.
+function materializeTempPath(value) {
+  const marker = 'XXXXXX';
+  const at = value.lastIndexOf(marker);
+  if (at < 0) return value;
+  const root = fs.mkdtempSync(value.slice(0, at));
+  fs.chmodSync(root, 0o700);
+  const suffix = value.slice(at + marker.length);
+  if (!suffix) return root;
+  const full = path.join(root, suffix.replace(/^[/\\]+/, ''));
+  fs.mkdirSync(full, { recursive: true, mode: 0o700 });
+  return full;
+}
+
 function tokensFor(agent, env, extra) {
   const baseUrl = String(env.GATEWAY_URL ?? '').replace(/\/+$/, '');
   const keyName = agentKeyName(agent);
@@ -16,6 +35,7 @@ function tokensFor(agent, env, extra) {
     baseUrlV1: `${baseUrl}/v1`,
     apiKey: (keyName && env[keyName]) || env.API_KEY || '',
     model: env.MODEL ?? '',
+    tmp: os.tmpdir(),
     // Left for the runbook, which writes the file and substitutes its path.
     tempFile: '{tempFile}',
     opencodeConfig: () => JSON.stringify(openCodeConfigFromEnv(env)),
@@ -131,7 +151,8 @@ export function resolveAgentEnv(agent, env) {
       resolved[entry.name] = override;
       continue;
     }
-    const value = render(entry.value, agent, resolved);
+    const rendered = render(entry.value, agent, resolved);
+    const value = entry.mkdtemp ? materializeTempPath(rendered) : rendered;
     if (entry.optional && !present(value)) delete resolved[entry.name];
     else resolved[entry.name] = value;
   }

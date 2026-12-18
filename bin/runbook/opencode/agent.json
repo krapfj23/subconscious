@@ -96,6 +96,17 @@
       "description": "Whole OpenCode config for this launch; see the config entry. Nothing is written to disk."
     },
     {
+      "name": "OPENCODE_DISABLE_PROJECT_CONFIG",
+      "value": "1",
+      "description": "Ignore project opencode.json so a stale model under provider.subconscious cannot merge into this launch."
+    },
+    {
+      "name": "OPENCODE_CONFIG_DIR",
+      "value": "{tmp}/subc-opencode-config.XXXXXX",
+      "mkdtemp": true,
+      "description": "Private per-launch empty config directory; XXXXXX is replaced by a unique random suffix so no ambient OpenCode config can merge into this launch."
+    },
+    {
       "name": "SUBC_OPENCODE_API_KEY",
       "value": "",
       "optional": true,
