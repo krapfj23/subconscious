@@ -401,6 +401,25 @@ export function selectLaunchModel(requestedModel, modelSource, catalog) {
   return useLiveDefault ? first : requestedModel;
 }
 
+/**
+ * Reject a Claude Code subagent model that is explicitly configured but absent
+ * from the live catalog. UNSET words and blank values follow the launch model,
+ * and offline packaged catalogs keep passing explicit values through.
+ */
+export function validateClaudeSubagentModel(agent, profile, catalog) {
+  if (agent.id !== CLAUDE_CODE || !isLiveModelSource(catalog?.source)) return;
+  const raw =
+    process.env.CLAUDE_CODE_SUBAGENT_MODEL !== undefined
+      ? process.env.CLAUDE_CODE_SUBAGENT_MODEL
+      : profile?.values?.CLAUDE_CODE_SUBAGENT_MODEL;
+  if (raw === undefined || raw === null || isUnsetSetting(raw)) return;
+  const model = String(raw).trim();
+  if (!model || catalog.models?.includes(model)) return;
+  throw new Error(
+    `CLAUDE_CODE_SUBAGENT_MODEL '${model}' is not in the live model catalog.`,
+  );
+}
+
 async function runRunbookSetup(agent, argv, profile) {
   const script = agent.runbook.setup_script;
   if (isSetupWithoutAuth(argv) || agent.runbook.setup_needs_auth === false) {
@@ -515,6 +534,7 @@ export async function runAgent(agent, argv, options = {}) {
       requireApiKey,
       resolvedModelsForLaunch,
       selectLaunchModel,
+      validateClaudeSubagentModel,
       runbookEnv,
       minimumClaudeVersion: MIN_CLAUDE_CODE_VERSION,
       headless,
@@ -556,6 +576,7 @@ async function launchAgent(agent, argv, profile, headless) {
       `  ${c.yellow}Configured model ${requestedModel} is not in the live catalog; using ${model}.${c.reset}\n`,
     );
   }
+  validateClaudeSubagentModel(agent, profile, catalog);
 
   // Headless stdout belongs to the harness alone.
   (headless ? console.error : console.log)(

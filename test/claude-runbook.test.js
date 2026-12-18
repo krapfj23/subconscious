@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { agentById } from '../bin/agent-data.js';
-import { runbookEnv } from '../bin/agents.js';
+import { runAgent, runbookEnv } from '../bin/agents.js';
 import { launchCommand, runSync } from './helpers/agent-command.js';
 
 const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'subc-claude-test-'));
@@ -159,4 +160,250 @@ test('Claude launch picker stays inside the live catalog', async () => {
   assert.equal(settings.modelPicker.replaceBuiltInOptions, true);
   assert.equal(settingsJson.includes('glm-5.2'), false);
   assert.equal(settingsJson.includes('deepseek-v4-flash-marathon'), false);
+});
+
+const LIVE_MAIN = 'subconscious/glm-5.3-marathon';
+const LIVE_ALT = 'subconscious/tim-qwen3.6-27b';
+const ABSENT_SUBAGENT = 'subconscious/absent-model';
+const recordingClaude = [
+  '#!/bin/sh',
+  'if [ "$1" = "--version" ]; then',
+  '  echo "2.1.341 (Claude Code)"',
+  '  exit 0',
+  'fi',
+  'if [ -n "$TEST_CLAUDE_RECORD" ]; then',
+  '  printf "%s\\n%s\\n" "$ANTHROPIC_MODEL" "$CLAUDE_CODE_SUBAGENT_MODEL" > "$TEST_CLAUDE_RECORD"',
+  'fi',
+  'exit 0',
+  '',
+].join('\n');
+
+const ISOLATED_ENV_KEYS = [
+  'CLAUDE_CODE_SUBAGENT_MODEL',
+  'CLAUDE_CODE_API_KEY',
+  'SUBCONSCIOUS_MODELS',
+  'SUBCONSCIOUS_MODEL',
+  'SUBCONSCIOUS_BASE_URL',
+  'SUBCONSCIOUS_API_KEY',
+  'MODEL',
+  'API_KEY',
+  'GATEWAY_URL',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_SMALL_FAST_MODEL',
+  'TEST_CLAUDE_RECORD',
+  'PATH',
+];
+
+async function withClaudeEnv(overrides, run) {
+  const keys = [...new Set([...ISOLATED_ENV_KEYS, ...Object.keys(overrides)])];
+  const saved = new Map(keys.map((key) => [key, process.env[key]]));
+  try {
+    for (const key of ISOLATED_ENV_KEYS) {
+      if (key !== 'PATH') delete process.env[key];
+    }
+    Object.assign(process.env, overrides);
+    return await run();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+async function startCatalogServer(handler) {
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(resolve);
+      }),
+  };
+}
+
+async function prepareRecordingClaude(label) {
+  const dir = await fs.mkdtemp(path.join(testDir, `${label}-`));
+  const binDir = path.join(dir, 'bin');
+  await fs.mkdir(binDir);
+  await fs.writeFile(path.join(binDir, 'claude'), recordingClaude, {
+    mode: 0o755,
+  });
+  return { dir, binDir, record: path.join(dir, 'record') };
+}
+
+test('Claude launch rejects an explicit subagent model absent from the live catalog before spawning', async () => {
+  const { dir, binDir, record } = await prepareRecordingClaude('reject');
+  let messageRequests = 0;
+  const catalog = await startCatalogServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          object: 'list',
+          data: [
+            {
+              id: LIVE_MAIN,
+              schema_version: '1',
+              lifecycle: { status: 'active' },
+            },
+            {
+              id: LIVE_ALT,
+              schema_version: '1',
+              lifecycle: { status: 'active' },
+            },
+          ],
+        }),
+      );
+      return;
+    }
+    messageRequests += 1;
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end('{}');
+  });
+  try {
+    for (const fromProfile of [false, true]) {
+      const values = {
+        GATEWAY_URL: catalog.url,
+        API_KEY: 'sk-test',
+        MODEL: LIVE_MAIN,
+      };
+      if (fromProfile) values.CLAUDE_CODE_SUBAGENT_MODEL = ABSENT_SUBAGENT;
+      const overrides = {
+        PATH: `${binDir}:${process.env.PATH || ''}`,
+        TEST_CLAUDE_RECORD: record,
+        ...(fromProfile ? {} : { CLAUDE_CODE_SUBAGENT_MODEL: ABSENT_SUBAGENT }),
+      };
+      await withClaudeEnv(overrides, async () => {
+        await assert.rejects(
+          runAgent(agentById('claude-code'), ['headless', 'hello'], {
+            profile: {
+              name: 'default',
+              path: path.join(dir, 'default.env'),
+              values,
+            },
+          }),
+          /CLAUDE_CODE_SUBAGENT_MODEL 'subconscious\/absent-model' is not in the live model catalog/,
+        );
+      });
+    }
+    await assert.rejects(fs.access(record));
+    assert.equal(messageRequests, 0);
+  } finally {
+    await catalog.close();
+  }
+});
+
+test('Claude launch keeps a live catalog subagent model and follows the main model when UNSET or blank', async () => {
+  const { dir, binDir, record } = await prepareRecordingClaude('present');
+  const catalog = await startCatalogServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          object: 'list',
+          data: [
+            {
+              id: LIVE_MAIN,
+              schema_version: '1',
+              lifecycle: { status: 'active' },
+            },
+            {
+              id: LIVE_ALT,
+              schema_version: '1',
+              lifecycle: { status: 'active' },
+            },
+          ],
+        }),
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end('{}');
+  });
+  try {
+    for (const [configured, expectedSubagent] of [
+      [LIVE_ALT, LIVE_ALT],
+      ['UNSET', LIVE_MAIN],
+      ['', LIVE_MAIN],
+    ]) {
+      await fs.rm(record, { force: true });
+      await withClaudeEnv(
+        {
+          PATH: `${binDir}:${process.env.PATH || ''}`,
+          TEST_CLAUDE_RECORD: record,
+          CLAUDE_CODE_SUBAGENT_MODEL: configured,
+        },
+        async () => {
+          const code = await runAgent(
+            agentById('claude-code'),
+            ['headless', 'hello'],
+            {
+              profile: {
+                name: 'default',
+                path: path.join(dir, 'default.env'),
+                values: {
+                  GATEWAY_URL: catalog.url,
+                  API_KEY: 'sk-test',
+                  MODEL: LIVE_MAIN,
+                },
+              },
+            },
+          );
+          assert.equal(code, 0);
+        },
+      );
+      const [mainModel, subagentModel] = (await fs.readFile(record, 'utf8'))
+        .trim()
+        .split('\n');
+      assert.equal(mainModel, LIVE_MAIN, configured);
+      assert.equal(subagentModel, expectedSubagent, configured);
+    }
+  } finally {
+    await catalog.close();
+  }
+});
+
+test('Claude launch passes an explicit subagent model through when the live catalog is unavailable', async () => {
+  const { dir, binDir, record } = await prepareRecordingClaude('offline');
+  const catalog = await startCatalogServer((_req, res) => {
+    res.writeHead(503, { 'content-type': 'application/json' });
+    res.end('{"error":"catalog unavailable"}');
+  });
+  try {
+    await withClaudeEnv(
+      {
+        PATH: `${binDir}:${process.env.PATH || ''}`,
+        TEST_CLAUDE_RECORD: record,
+        CLAUDE_CODE_SUBAGENT_MODEL: ABSENT_SUBAGENT,
+      },
+      async () => {
+        const code = await runAgent(
+          agentById('claude-code'),
+          ['headless', 'hello'],
+          {
+            profile: {
+              name: 'default',
+              path: path.join(dir, 'default.env'),
+              values: {
+                GATEWAY_URL: catalog.url,
+                API_KEY: 'sk-test',
+                MODEL: LIVE_MAIN,
+              },
+            },
+          },
+        );
+        assert.equal(code, 0);
+      },
+    );
+    const [mainModel, subagentModel] = (await fs.readFile(record, 'utf8'))
+      .trim()
+      .split('\n');
+    assert.equal(mainModel, LIVE_MAIN);
+    assert.equal(subagentModel, ABSENT_SUBAGENT);
+  } finally {
+    await catalog.close();
+  }
 });

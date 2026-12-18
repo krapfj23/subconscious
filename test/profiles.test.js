@@ -638,6 +638,113 @@ test('a removed saved default yields to the first live model but explicit overri
   );
 });
 
+test('explicit Claude subagent models must be in the live catalog', () => {
+  const previous = process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+  const claude = agents.resolveAgent('claude');
+  const codex = agents.resolveAgent('codex');
+  const profile = (values = {}) => ({
+    name: 'subagent',
+    path: '/profiles/subagent.env',
+    values,
+  });
+  const live = {
+    source: 'catalog',
+    models: ['subconscious/main', 'subconscious/alt'],
+  };
+  try {
+    delete process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+    process.env.CLAUDE_CODE_SUBAGENT_MODEL = 'subconscious/absent';
+    assert.throws(
+      () => agents.validateClaudeSubagentModel(claude, profile(), live),
+      /CLAUDE_CODE_SUBAGENT_MODEL 'subconscious\/absent' is not in the live model catalog/,
+    );
+
+    process.env.CLAUDE_CODE_SUBAGENT_MODEL = 'subconscious/alt';
+    assert.doesNotThrow(() =>
+      agents.validateClaudeSubagentModel(claude, profile(), live),
+    );
+
+    for (const follow of ['UNSET', '', 'FOLLOW-DEFAULT']) {
+      process.env.CLAUDE_CODE_SUBAGENT_MODEL = follow;
+      assert.doesNotThrow(() =>
+        agents.validateClaudeSubagentModel(
+          claude,
+          profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent' }),
+          live,
+        ),
+      );
+    }
+
+    delete process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+    assert.throws(
+      () =>
+        agents.validateClaudeSubagentModel(
+          claude,
+          profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent' }),
+          live,
+        ),
+      /CLAUDE_CODE_SUBAGENT_MODEL 'subconscious\/absent' is not in the live model catalog/,
+    );
+    assert.doesNotThrow(() =>
+      agents.validateClaudeSubagentModel(
+        claude,
+        profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/alt' }),
+        live,
+      ),
+    );
+
+    process.env.CLAUDE_CODE_SUBAGENT_MODEL = 'subconscious/absent';
+    assert.throws(
+      () =>
+        agents.validateClaudeSubagentModel(
+          claude,
+          profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/alt' }),
+          live,
+        ),
+      /CLAUDE_CODE_SUBAGENT_MODEL 'subconscious\/absent' is not in the live model catalog/,
+    );
+
+    delete process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+    assert.throws(
+      () =>
+        agents.validateClaudeSubagentModel(
+          claude,
+          profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent' }),
+          { ...live, source: 'public' },
+        ),
+      /CLAUDE_CODE_SUBAGENT_MODEL 'subconscious\/absent' is not in the live model catalog/,
+    );
+
+    assert.doesNotThrow(() =>
+      agents.validateClaudeSubagentModel(
+        claude,
+        profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/old' }),
+        {
+          source: 'catalog',
+          models: ['subconscious/main', 'subconscious/old'],
+        },
+      ),
+    );
+    for (const source of ['packaged', 'pinned']) {
+      assert.doesNotThrow(() =>
+        agents.validateClaudeSubagentModel(
+          claude,
+          profile({ CLAUDE_CODE_SUBAGENT_MODEL: 'subconscious/absent' }),
+          { source, models: ['subconscious/main'] },
+        ),
+      );
+    }
+
+    process.env.CLAUDE_CODE_SUBAGENT_MODEL = 'subconscious/absent';
+    assert.doesNotThrow(() =>
+      agents.validateClaudeSubagentModel(codex, profile(), live),
+    );
+  } finally {
+    if (previous === undefined) delete process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+    else process.env.CLAUDE_CODE_SUBAGENT_MODEL = previous;
+  }
+});
+
 test('agent-specific credentials work without a shared profile key', async () => {
   const previousSpecific = process.env.CODEX_API_KEY;
   const previousShared = process.env.SUBCONSCIOUS_API_KEY;

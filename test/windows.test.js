@@ -337,6 +337,44 @@ test('Windows Claude launch retains model, subagent and picker settings', async 
   assert.deepEqual(equals.args.slice(-2), ['--model', 'agent-model']);
 });
 
+test('Windows Claude launch rejects an absent live-catalog subagent model before spawning', async () => {
+  const agents = await import('../bin/agents.js');
+  const { runWindowsAgent } = await import('../bin/windows/agents.js');
+  const previous = process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+  process.env.CLAUDE_CODE_SUBAGENT_MODEL = 'subconscious/absent-model';
+  try {
+    const catalog = {
+      source: 'catalog',
+      models: ['subconscious/glm-5.3-marathon', 'subconscious/tim-qwen3.6-27b'],
+      defaultModels: [
+        'subconscious/glm-5.3-marathon',
+        'subconscious/tim-qwen3.6-27b',
+      ],
+      entries: [],
+    };
+    await assert.rejects(
+      runWindowsAgent(agents.resolveAgent('claude'), [], {
+        profile: {
+          name: 'default',
+          path: '/profiles/default.env',
+          values: { MODEL: 'subconscious/glm-5.3-marathon' },
+        },
+        parseAgentAction: agents.parseAgentAction,
+        extractModel: agents.extractModel,
+        requireApiKey: async () => 'sk-test',
+        resolvedModelsForLaunch: async () => catalog,
+        selectLaunchModel: agents.selectLaunchModel,
+        validateClaudeSubagentModel: agents.validateClaudeSubagentModel,
+        runbookEnv: agents.runbookEnv,
+      }),
+      /CLAUDE_CODE_SUBAGENT_MODEL 'subconscious\/absent-model' is not in the live model catalog/,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.CLAUDE_CODE_SUBAGENT_MODEL;
+    else process.env.CLAUDE_CODE_SUBAGENT_MODEL = previous;
+  }
+});
+
 test('Codex uses a temporary catalog, native argv and opt-in external tools/subagents', async (t) => {
   const root = await temporary(t);
   const spec = await windowsLaunch(
