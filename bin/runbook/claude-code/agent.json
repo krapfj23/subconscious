@@ -18,6 +18,7 @@
     "version": null,
     "channel": "latest (unpinned)",
     "minimum_version": "2.1.242",
+    "verified_version": "2.1.353",
     "verified": true,
     "note": "subc warns, and does not block, below minimum_version."
   },
